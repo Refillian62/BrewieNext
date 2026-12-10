@@ -467,7 +467,7 @@ def validate_file(data, schema, filepath, proc_dir):
 def _load_json_schema(path):
     """Load JSON schema from file path."""
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return None
@@ -534,7 +534,7 @@ def load_yaml(path):
     '__load_error__' (file/OS error) so callers can distinguish failure modes.
     """
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             return yaml.safe_load(f)
     except yaml.YAMLError as e:
         return {"__yaml_error__": str(e)}

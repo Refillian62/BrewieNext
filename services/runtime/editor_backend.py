@@ -280,7 +280,7 @@ def disable_runtime_caching(response):
 # ─── Schema Loading ────────────────────────────────────────────────────────
 
 def load_json_schema(path):
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 SCHEMA = load_json_schema(SCHEMA_PATH)
@@ -1220,12 +1220,12 @@ def _program_for_workflow(workflow_name):
 
 
 def load_yaml_file(path):
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 def save_yaml_file(path, data):
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         yaml.dump(data, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
 
 
@@ -2606,7 +2606,7 @@ def api_health():
 def load_ui_state():
     if os.path.exists(UI_STATE_FILE):
         try:
-            with open(UI_STATE_FILE, "r") as f:
+            with open(UI_STATE_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass
@@ -2615,7 +2615,7 @@ def load_ui_state():
 
 def save_ui_state(state):
     os.makedirs(os.path.dirname(UI_STATE_FILE), exist_ok=True)
-    with open(UI_STATE_FILE, "w") as f:
+    with open(UI_STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
 
 
