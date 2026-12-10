@@ -2,7 +2,26 @@
 
 Belangrijke keuzes in dit project, nieuwste bovenaan.
 
+## 2026-12-10 — Web-UI-tests met Vitest
+- **Besluit:** Unit- en componenttests voor de webinterface met Vitest 5, jsdom en Testing Library; `npm run verify` draait ze mee.
+- **Reden:** Vitest hoort bij Vite (dat het project al gebruikt), is gratis en draait zonder browser-download, ook op Windows.
+- **Overwogen alternatief:** End-to-end-tests met Playwright; vraagt een browser-download en is zwaarder om op je eigen pc te draaien. Wel eenmalig gebruikt om de koppelflow te controleren.
+
+## 2026-12-10 — Waitress als productieserver, met terugval
+- **Besluit:** De backend draait met Waitress als die geïnstalleerd is, anders met de Flask-ontwikkelserver plus waarschuwing (`EDITOR_SERVER`).
+- **Reden:** Waitress is pure Python, werkt op Windows en zit in Buildroot (`BR2_PACKAGE_PYTHON_WAITRESS`). De terugval voorkomt dat een Brewie-image zonder Waitress niet meer start.
+- **Overwogen alternatief:** Gunicorn; werkt niet op Windows. Waitress verplicht maken; breekt bestaande images.
+- **Vervangt deels:** 2026-12-10 — Geen productieserver en geen web-UI-tests in deze ronde
+
+## 2026-12-10 — Koppelen met code op het touchscreen
+- **Besluit:** Browsers op het thuisnetwerk moeten eenmalig koppelen: het touchscreen toont een 6-cijferige code (2 minuten geldig), de browser krijgt daarna een token. Alleen een hash van het token wordt bewaard.
+- **Reden:** Keuze van de gebruiker. Beschermt ook tegen apparaten op het eigen netwerk die een header vervalsen, zonder gedeeld wachtwoord.
+- **Overwogen alternatief:** Vast wachtwoord in een configbestand (gedeeld, vaak niet gewijzigd) of alleen het touchscreen mag wijzigen (geen bewerken vanaf de pc op de echte machine).
+- **Bekende beperking:** Apparaten loskoppelen kan nu alleen via de API op de Brewie zelf of doordat een browser zichzelf vergeet; een beheerscherm op het touchscreen ontbreekt nog.
+- **Vervangt:** 2026-12-10 — Netwerktoegang: … nog geen wachtwoord/token (het token-gedeelte)
+
 ## 2026-12-10 — Geen productieserver en geen web-UI-tests in deze ronde
+- **Vervangen door:** 2026-12-10 — Waitress als productieserver; 2026-12-10 — Web-UI-tests met Vitest
 - **Besluit:** Flask-ontwikkelserver op de Brewie en ontbrekende tests voor de webinterface blijven voorlopig zoals ze zijn.
 - **Reden:** Gekozen scope: eerst veiligheid, beveiliging en Windows. Een andere server op de Brewie (ReLinux/Buildroot) kan niet getest worden zonder het apparaat.
 - **Overwogen alternatief:** Alles in één keer oplossen; afgewezen omdat de kans groot is dat de installatie op de Brewie breekt zonder dat dat te controleren is.
@@ -13,6 +32,7 @@ Belangrijke keuzes in dit project, nieuwste bovenaan.
 - **Overwogen alternatief:** Versies open laten (oude situatie) of `npm audit fix --force`; beide geven onvoorspelbare updates.
 
 ## 2026-12-10 — Netwerktoegang: host-lijst en zelfde-host-check, nog geen wachtwoord/token
+- **Vervangen door:** 2026-12-10 — Koppelen met code op het touchscreen (aanvulling)
 - **Besluit:** De API weigert publieke DNS-namen (tegen DNS-rebinding), CORS staat alleen pagina's van dezelfde host toe, en elke wijziging (ook procedures, recepten en UI-status) vereist de eigen UI of de Brewie zelf.
 - **Reden:** Dit sluit aanvallen via een kwaadaardige website af zonder dat de webinterface aangepast hoeft te worden.
 - **Overwogen alternatief:** Inloggen met een token; dat beschermt ook tegen apparaten op het eigen netwerk, maar vraagt een aanpassing van de webinterface en de kiosk. Uitgesteld; risico gedocumenteerd.
