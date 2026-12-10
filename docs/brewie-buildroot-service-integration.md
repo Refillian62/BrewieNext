@@ -52,7 +52,7 @@ startup page. The release also contains `backend/`, bundled `recipes/`, and a
 pinned procedure archive; `S85` starts the Flask API on port 8081 with the
 active program under `/var/lib/brewie/programs/current` plus persistent recipe
 overrides in `/var/lib/brewie/recipes`. Buildroot
-must provide Python 3 and Flask, Flask-CORS, PyYAML, and jsonschema.
+must provide Python 3 and Flask, PyYAML, and jsonschema.
 
 If `current/index.html` or a launcher is absent, the corresponding service
 exits successfully without starting. This allows a base image to include the
