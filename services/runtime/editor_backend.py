@@ -14,7 +14,6 @@ It provides:
 Paths are resolved relative to this file's location so the entire
 runtime service directory is self-contained.
 """
-import ipaddress
 import json
 import os
 import re
@@ -24,10 +23,8 @@ import time
 from pathlib import Path
 from datetime import datetime
 from copy import deepcopy
-from urllib.parse import urlparse
 
 from flask import Flask, request, jsonify, send_from_directory, Response
-from flask_cors import CORS
 from jsonschema import Draft7Validator
 from jsonschema.exceptions import SchemaError
 
@@ -49,6 +46,7 @@ from brewie_procedure_validation import (
     normalize_sensor_name,
     safe_eval_condition,
 )
+from access_policy import host_is_allowed, origin_is_allowed, request_hostname
 from avr_serial import AvrSerialBridge, AvrSerialError, load_calibration
 from runtime_engine import RuntimeEngineError, RuntimeManager, WorkflowSession
 from program_sync import ProgramSync, ProgramSyncError
@@ -102,7 +100,44 @@ FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", str(_default_frontend)))
 
 app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="/editor")
 app.json.sort_keys = False  # State mapping order is meaningful to the editor.
-CORS(app)
+
+# Requests that change procedures, recipes, programs, sessions or the machine.
+MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+CORS_ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+CORS_ALLOWED_HEADERS = "Content-Type, X-Brewie-Client, X-Brewie-Client-Kind"
+
+
+@app.before_request
+def enforce_access_policy():
+    """Apply the network access policy (see access_policy.py) to every request."""
+    if not host_is_allowed(request_hostname(request.host)):
+        return jsonify({"error": "Host name is not allowed for the Brewie API"}), 403
+    origin = request.headers.get("Origin")
+    if request.method == "OPTIONS":
+        # CORS preflight: answer only for origins that may call the API.
+        if origin and origin_is_allowed(origin, request.host):
+            return Response(status=204)
+        return jsonify({"error": "Cross-origin request is not allowed"}), 403
+    if request.method in MUTATING_METHODS and request.path.startswith("/api/"):
+        if origin:
+            if not origin_is_allowed(origin, request.host):
+                return jsonify({"error": "Changes require the Brewie same-host UI"}), 403
+        elif request.remote_addr not in {"127.0.0.1", "::1"}:
+            return jsonify({"error": "Non-browser changes are local-only"}), 403
+    return None
+
+
+@app.after_request
+def add_cors_headers(response):
+    """Reflect only allowed origins instead of the previous allow-all CORS."""
+    origin = request.headers.get("Origin")
+    if origin and origin_is_allowed(origin, request.host):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Methods"] = CORS_ALLOWED_METHODS
+        response.headers["Access-Control-Allow-Headers"] = CORS_ALLOWED_HEADERS
+        response.headers["Access-Control-Max-Age"] = "600"
+    response.headers.add("Vary", "Origin")
+    return response
 
 AVR_BRIDGE = AvrSerialBridge(
     device=AVR_DEVICE,
@@ -2114,28 +2149,9 @@ def _runtime_bundle(workflow_name, recipe_id):
     return workflow, procedures, recipe_global_values(recipe)
 
 
-def _is_loopback_hostname(hostname):
-    """Return whether a URL hostname identifies the local loopback host."""
-    if not hostname:
-        return False
-    normalized = hostname.rstrip(".").lower()
-    if normalized == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(normalized).is_loopback
-    except ValueError:
-        return False
-
-
 def _origin_matches_request_host(origin):
-    """Accept an exact host match or equivalent localhost/loopback aliases."""
-    origin_host = urlparse(origin).hostname
-    request_host = urlparse("//" + request.host).hostname
-    if not origin_host or not request_host:
-        return False
-    if origin_host.rstrip(".").lower() == request_host.rstrip(".").lower():
-        return True
-    return _is_loopback_hostname(origin_host) and _is_loopback_hostname(request_host)
+    """Accept a same-host origin, loopback aliases or BREWIE_ALLOWED_ORIGINS."""
+    return origin_is_allowed(origin, request.host)
 
 
 def _require_local_runtime_command():
