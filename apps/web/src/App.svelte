@@ -10,6 +10,8 @@
   import ConfirmDialog from './components/ConfirmDialog.svelte';
   import PairingPanel from './components/PairingPanel.svelte';
   import ScaledScreen from './components/ScaledScreen.svelte';
+  import LanguageSwitch from './components/LanguageSwitch.svelte';
+  import { pt, t } from './lib/i18n';
   import SidebarResizer from './components/SidebarResizer.svelte';
   import { DEFAULT_SIDEBAR_WIDTH, loadSidebarWidth } from './lib/previewLayout';
   import BusyOverlay from './components/BusyOverlay.svelte';
@@ -963,6 +965,7 @@
       <BusyOverlay message={busyMessage} detail={busyMessage === 'STARTING BREW…' ? 'Making the machine safe and initializing the AVR. Please wait.' : 'Confirming safe outputs before changing workflow state.'} />
     {/if}
     <PairingPanel kiosk />
+    <LanguageSwitch follow />
   </main>
 {:else}
 <div class="app-shell">
@@ -978,6 +981,7 @@
         <button class="primary" on:click={saveToGitHub} disabled={!programSync.configured || !programSync.initialized || programSyncBusy}>Save GitHub</button>
       {/if}
       <span class="connection">● LOCAL</span>
+      <LanguageSwitch />
     </nav>
   </header>
 

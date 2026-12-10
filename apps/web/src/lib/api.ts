@@ -111,7 +111,7 @@ function rememberRuntime(status: RuntimeStatus): RuntimeStatus {
   return status;
 }
 
-function request<T>(path: string, options?: RequestInit): Promise<T> {
+function request<T>(path: string, options?: RequestInit, quiet = false): Promise<T> {
   // The target's Qt WebKit predates fetch(). XMLHttpRequest keeps the real
   // touchscreen and the desktop preview on the same API transport.
   return new Promise((resolve, reject) => {
@@ -131,7 +131,7 @@ function request<T>(path: string, options?: RequestInit): Promise<T> {
         resolve(payload as T);
         return;
       }
-      if (xhr.status === 401 && payload?.code === 'pairing_required') pairingRequired.set(true);
+      if (!quiet && xhr.status === 401 && payload?.code === 'pairing_required') pairingRequired.set(true);
       reject(new Error(payload?.error || `${xhr.status || 0} ${xhr.statusText || 'API request failed'}`));
     };
     xhr.onerror = () => reject(new Error('API connection failed'));
@@ -485,4 +485,16 @@ export async function cancelPairing(): Promise<void> {
 /** Touchscreen only: remove every paired browser. */
 export async function revokeAllPairings(): Promise<void> {
   await request('/api/pairing/devices', { method: 'DELETE' });
+}
+
+/** Store the studio's language on the Brewie so the touchscreen can follow it.
+ *  Quiet: an unpaired browser simply keeps the choice to itself. */
+export async function saveLanguagePreference(language: 'en' | 'nl'): Promise<void> {
+  await request('/api/ui-state', { method: 'POST', body: JSON.stringify({ language }) }, true);
+}
+
+/** The language last chosen in a studio, as stored on the Brewie. */
+export async function loadLanguagePreference(): Promise<string | null> {
+  const state = await request<{ language?: unknown }>(`/api/ui-state?_=${Date.now()}`, undefined, true);
+  return typeof state?.language === 'string' ? state.language : null;
 }

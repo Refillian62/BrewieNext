@@ -120,3 +120,20 @@ describe('pairing required signal', () => {
     expect(get(api.pairingRequired)).toBe(false);
   });
 });
+
+describe('language preference on the Brewie', () => {
+  it('does not ask an unpaired browser to pair just to store the language', async () => {
+    const api = await freshApi();
+    replies = [{ status: 401, body: { error: 'Pair first', code: 'pairing_required' } }];
+    await expect(api.saveLanguagePreference('nl')).rejects.toThrow('Pair first');
+    expect(get(api.pairingRequired)).toBe(false);
+    expect(JSON.parse(sent[0].body!)).toEqual({ language: 'nl' });
+  });
+
+  it('reads the stored language and ignores anything else', async () => {
+    const api = await freshApi();
+    replies = [{ status: 200, body: { language: 'nl' } }, { status: 200, body: { selection: {} } }];
+    expect(await api.loadLanguagePreference()).toBe('nl');
+    expect(await api.loadLanguagePreference()).toBeNull();
+  });
+});
