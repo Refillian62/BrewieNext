@@ -23,6 +23,12 @@ except ImportError:  # Windows
 from pathlib import Path
 
 from hardware_registry import HardwareRegistry, HardwareRegistryError
+from heater_safety import (
+    HEATER_TANK_SENSORS,
+    check_heater_request,
+    heater_cutoff_c,
+    heater_overtemperature,
+)
 
 
 class AvrSerialError(RuntimeError):
@@ -147,6 +153,10 @@ class AvrSerialBridge:
         self._last_error = None
         self._volume_zero_l = 0.0
         self._raw_water_volume_l = 0.0
+        # Latched over-temperature trip; cleared only by a new hardware session.
+        self._safety_trip = None
+        self._safety_event = threading.Event()
+        self._safety_thread = None
         self._valves = {device_id: False for device_id in self.VALVES}
         self._pumps = {device_id: False for device_id in self.PUMPS}
         self._heaters = {
@@ -170,6 +180,12 @@ class AvrSerialBridge:
             return
         self._thread = threading.Thread(target=self._reader_loop, name="brewie-avr", daemon=True)
         self._thread.start()
+        # The reader thread must never wait for its own ACKs, so shutdown on an
+        # over-temperature trip runs on this separate watchdog thread.
+        self._safety_thread = threading.Thread(
+            target=self._safety_loop, name="brewie-avr-safety", daemon=True
+        )
+        self._safety_thread.start()
         if self.safe_start:
             self._safe_start_thread = threading.Thread(
                 target=self._safe_start_loop,
@@ -184,7 +200,52 @@ class AvrSerialBridge:
             self._thread.join(timeout=1.5)
         if self._safe_start_thread:
             self._safe_start_thread.join(timeout=1.5)
+        self._safety_event.set()
+        if self._safety_thread:
+            self._safety_thread.join(timeout=1.5)
         self._close_serial()
+
+    def _safety_loop(self):
+        """Close every output after an over-temperature trip."""
+        while not self._stop.is_set():
+            self._safety_event.wait(1.0)
+            self._safety_event.clear()
+            if self._stop.is_set():
+                return
+            with self._state_lock:
+                trip = self._safety_trip
+                pending = bool(trip) and not trip.get("outputs_closed")
+            if not pending:
+                continue
+            try:
+                self.close_all()
+            except AvrSerialError as error:
+                with self._state_lock:
+                    self._last_error = "Safety cutoff could not close outputs: %s" % error
+                # Retry on the next wake-up; the trip stays latched.
+                continue
+            with self._state_lock:
+                if self._safety_trip:
+                    self._safety_trip["outputs_closed"] = True
+
+    def _evaluate_safety_locked(self):
+        """Latch a trip when an enabled heater's tank exceeds the cutoff.
+
+        Must be called with ``_state_lock`` held; it only records the trip and
+        wakes the watchdog, because the caller may be the serial reader thread.
+        """
+        tripped = heater_overtemperature(self._heaters, self._sensors)
+        if not tripped or self._safety_trip:
+            return
+        details = ", ".join("%s at %.1f C" % item for item in tripped)
+        self._safety_trip = {
+            "reason": "Heater over-temperature cutoff (%s): possible dry tank" % details,
+            "heaters": [device_id for device_id, _ in tripped],
+            "at": time.time(),
+            "outputs_closed": False,
+        }
+        self._last_error = self._safety_trip["reason"]
+        self._safety_event.set()
 
     def _safe_start_loop(self):
         """Issue P999 once after opening the serial transport.
@@ -238,6 +299,17 @@ class AvrSerialBridge:
             raise AvrSerialError("AVR serial transport is not connected")
         with self._session_prepare_lock:
             with self._state_lock:
+                if self._safety_trip:
+                    cutoff = heater_cutoff_c()
+                    hot = [
+                        name for name in HEATER_TANK_SENSORS.values()
+                        if isinstance(self._sensors.get(name), (int, float))
+                        and self._sensors[name] >= cutoff
+                    ]
+                    if hot:
+                        raise AvrSerialError(
+                            "Safety cutoff is still active: tank temperature at or above %.1f C" % cutoff)
+                    self._safety_trip = None
                 self._safe_start_complete = False
                 self._initialization_complete = False
             # A workflow start is an explicit request, so a missing post-P80
@@ -374,6 +446,7 @@ class AvrSerialBridge:
             })
             self._heaters["mash_heater"]["output"] = parsed["mash_heater_output"]
             self._heaters["boil_heater"]["output"] = parsed["boil_heater_output"]
+            self._evaluate_safety_locked()
             self._status_condition.notify_all()
 
     def _next_packet_id(self):
@@ -456,6 +529,16 @@ class AvrSerialBridge:
             raise AvrSerialError("Heater target must be numeric") from error
         if target_c != 0 and not 5 <= target_c <= 110:
             raise AvrSerialError("Heater target must be 0 (off) or between 5 and 110 C")
+        if target_c != 0:
+            with self._state_lock:
+                trip = self._safety_trip
+                sensors = dict(self._sensors)
+            if trip:
+                raise AvrSerialError(
+                    "Heaters are locked after a safety cutoff; start a new hardware session to clear it")
+            refusal = check_heater_request(device["id"], target_c, sensors)
+            if refusal:
+                raise AvrSerialError(refusal)
         command = "%s %d" % (device["control"]["target_command_prefix"], round(target_c * 10))
         self.send_payload(command)
         with self._state_lock:
@@ -553,6 +636,8 @@ class AvrSerialBridge:
                 "calibrationFile": None if self.calibration is None else self.calibration.get("path"),
                 "serialDevice": self.device,
                 "lastError": self._last_error,
+                "safetyTrip": dict(self._safety_trip) if self._safety_trip else None,
+                "heaterCutoffC": heater_cutoff_c(),
                 "valves": dict(self._valves),
                 "pumps": dict(self._pumps),
                 "heaters": heaters,

@@ -18,6 +18,7 @@ from brewie_procedure_validation import (
     safe_eval_condition,
 )
 from hardware_registry import HardwareRegistry, HardwareRegistryError
+from heater_safety import check_heater_request, heater_overtemperature
 
 
 class RuntimeEngineError(RuntimeError):
@@ -80,6 +81,7 @@ class SimulatedHAL:
         }
         self.last_error = None
         self.operation = None
+        self.safety_trip = None
 
     def connected(self):
         return True
@@ -111,6 +113,14 @@ class SimulatedHAL:
             raise RuntimeEngineError(str(error)) from error
         if target != 0 and not 5 <= target <= 110:
             raise RuntimeEngineError("Heater target must be 0 or 5..110 C")
+        if target != 0:
+            # Same policy as the hardware bridge so simulation exposes it early.
+            if self.safety_trip:
+                raise RuntimeEngineError(
+                    "Heaters are locked after a safety cutoff; start a new session to clear it")
+            refusal = check_heater_request(device["id"], target, self.sensors)
+            if refusal:
+                raise RuntimeEngineError(refusal)
         heater = self.heaters[device["id"]]
         heater["targetC"] = target if target >= 5 else None
         heater["output"] = target >= 5
@@ -225,6 +235,16 @@ class SimulatedHAL:
         )
         self.sensors["systemWeightKg"] = self.sensors["boilVolumeL"] + self.sensors["mashVolumeL"]
 
+        tripped = heater_overtemperature(self.heaters, self.sensors)
+        if tripped and not self.safety_trip:
+            details = ", ".join("%s at %.1f C" % item for item in tripped)
+            self.safety_trip = {
+                "reason": "Heater over-temperature cutoff (%s): possible dry tank" % details,
+                "heaters": [device_id for device_id, _ in tripped],
+            }
+            self.last_error = self.safety_trip["reason"]
+            self.close_all()
+
     def condition_sensors(self):
         sensors = self.sensors
         return {
@@ -258,6 +278,7 @@ class SimulatedHAL:
             "connected": True,
             "serialDevice": None,
             "lastError": self.last_error,
+            "safetyTrip": deepcopy(self.safety_trip),
             "valves": dict(self.valves),
             "pumps": dict(self.pumps),
             "heaters": heaters,
