@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   export let title = 'Confirm';
   export let message = '';
   export let confirmLabel = 'CONFIRM';
@@ -34,7 +35,7 @@
     <h2>{title}</h2>
     <p>{message}</p>
     <div>
-      <button data-dialog-control="cancel" on:click={onCancel}>CANCEL</button>
+      <button data-dialog-control="cancel" on:click={onCancel}>{$t('CANCEL')}</button>
       <button data-dialog-control="confirm" class:danger on:click={onConfirm}>{confirmLabel}</button>
     </div>
   </div>

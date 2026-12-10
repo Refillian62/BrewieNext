@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import type { ProcedureDocument } from '../lib/model';
   export let procedure: ProcedureDocument;
   export let selectedState = '';
@@ -25,7 +26,7 @@
   }
 </script>
 
-<div class="state-graph" role="list" aria-label="Procedure state graph">
+<div class="state-graph" role="list" aria-label={$t('Procedure state graph')}>
   {#each procedure.states as state, index}
     <div
       class="state-row"
@@ -45,8 +46,8 @@
         <strong>{state.id}</strong>
         <span class="state-actions">{state.actions.length} actions · {state.transitions.length} exits</span>
       </button>
-      <button class="state-delete" disabled={procedure.states.length <= 1} aria-label={`Remove ${state.id}`} title={`Remove ${state.id}`} on:click={() => onRemove(state.id)}>×</button>
+      <button class="state-delete" disabled={procedure.states.length <= 1} aria-label={$t('Remove {state}', { state: state.id })} title={$t('Remove {state}', { state: state.id })} on:click={() => onRemove(state.id)}>×</button>
     </div>
   {/each}
-  <button class="state-add-row" on:click={onAdd}><span aria-hidden="true">＋</span> Add state</button>
+  <button class="state-add-row" on:click={onAdd}><span aria-hidden="true">＋</span> {$t('Add state')}</button>
 </div>

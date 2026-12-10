@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pt, t } from '../lib/i18n';
   import type { BrewSession } from '../lib/model';
   import type { MachineStatus } from '../lib/simulation';
   import MachineStatusPanel from './MachineStatusPanel.svelte';
@@ -71,67 +72,67 @@
   }
 </script>
 
-<section class="brewie-screen" aria-label="Active Brewie screen" on:touchstart|capture={handleTouch} on:touchmove|capture={handleTouch}>
+<section class="brewie-screen" aria-label={$t('Active Brewie screen')} on:touchstart|capture={handleTouch} on:touchmove|capture={handleTouch}>
   {#if touchMarker.visible}
     <div class="touch-marker" style={`left: ${touchMarker.x - 10}px; top: ${touchMarker.y - 10}px;`} aria-hidden="true"></div>
   {/if}
-  <header><strong>BREWIE NEXT</strong><span class:paused={session.status === 'paused'} class:error={session.status === 'error'}>{session.status === 'error' ? 'ATTENTION' : session.status.toUpperCase()}</span></header>
+  <header><strong>BREWIE NEXT</strong><span class:paused={session.status === 'paused'} class:error={session.status === 'error'}>{session.status === 'error' ? $t('ATTENTION') : $t(session.status.toUpperCase())}</span></header>
   <div class:machine-view={screenView === 'machine'} class:procedure-view={screenView === 'procedure'} class="screen-body">
     {#if screenView === 'procedure'}
-      <h2>{session.screen.title}</h2>
+      <h2>{$pt(session.screen.title)}</h2>
       {#if session.active_state}
-        <div class="active-state">STATE · {readable(session.active_state).toUpperCase()}</div>
+        <div class="active-state">{$t('STATE · {state}', { state: readable(session.active_state).toUpperCase() })}</div>
       {/if}
-      <p>{session.screen.message}</p>
+      <p>{$pt(session.screen.message)}</p>
       <div class="procedure-progress">
         {#if session.screen.progress !== null}
           <div class="progress"><span style={`width: ${session.screen.progress}%`}></span></div>
         {/if}
       </div>
-      <div class="screen-readouts" class:empty={!session.screen.readouts?.length} aria-label="Procedure readouts">
+      <div class="screen-readouts" class:empty={!session.screen.readouts?.length} aria-label={$t('Procedure readouts')}>
         {#each session.screen.readouts || [] as readout}
           <div class="screen-readout">
-            <span>{readout.label}</span>
+            <span>{$pt(readout.label)}</span>
             <strong>{readout.value}{readout.unit ? ` ${readout.unit}` : ''}</strong>
           </div>
         {/each}
       </div>
-      <p class="screen-footer-message">{session.screen.footer_message || ''}</p>
+      <p class="screen-footer-message">{$pt(session.screen.footer_message)}</p>
       {#if session.screen.choices.length}
         <div class="choices">
           {#each session.screen.choices as choice}
-            <button data-touch-control={`input:${choice.value}`} class:pressed={activeControl === `input:${choice.value}`} on:click={() => control(`input:${choice.value}`)}>{choice.label}</button>
+            <button data-touch-control={`input:${choice.value}`} class:pressed={activeControl === `input:${choice.value}`} on:click={() => control(`input:${choice.value}`)}>{$pt(choice.label)}</button>
           {/each}
         </div>
       {/if}
       <div class="procedure-button-block">
         {#if session.status === 'idle' || terminal}
           <div class="procedure-navigation single">
-            <button data-touch-control="programs" class:pressed={activeControl === 'programs'} on:click={() => control('programs')}>← PROGRAMS</button>
+            <button data-touch-control="programs" class:pressed={activeControl === 'programs'} on:click={() => control('programs')}>{$t('← PROGRAMS')}</button>
           </div>
         {:else}
           <div class="procedure-navigation" class:three={session.screen.allowed_controls.includes('next_state')}>
-            <button data-touch-control="previous_procedure" class:pressed={activeControl === 'previous_procedure'} on:click={() => control('previous_procedure')}>PREVIOUS<br>PROCEDURE</button>
+            <button data-touch-control="previous_procedure" class:pressed={activeControl === 'previous_procedure'} on:click={() => control('previous_procedure')}>{$t('PREVIOUS')}<br>{$t('PROCEDURE')}</button>
             {#if session.screen.allowed_controls.includes('next_state')}
-              <button data-touch-control="next_state" class:pressed={activeControl === 'next_state'} on:click={() => control('next_state')}>NEXT<br>STATE</button>
+              <button data-touch-control="next_state" class:pressed={activeControl === 'next_state'} on:click={() => control('next_state')}>{$t('NEXT')}<br>{$t('STATE')}</button>
             {/if}
-            <button data-touch-control="next_procedure" class:pressed={activeControl === 'next_procedure'} on:click={() => control('next_procedure')}>NEXT<br>PROCEDURE</button>
+            <button data-touch-control="next_procedure" class:pressed={activeControl === 'next_procedure'} on:click={() => control('next_procedure')}>{$t('NEXT')}<br>{$t('PROCEDURE')}</button>
           </div>
         {/if}
         {#if terminal}
           <div class="screen-controls single">
-            <button data-touch-control="restart" class:pressed={activeControl === 'restart'} on:click={() => control('restart')}>RESTART THIS PROGRAM</button>
+            <button data-touch-control="restart" class:pressed={activeControl === 'restart'} on:click={() => control('restart')}>{$t('RESTART THIS PROGRAM')}</button>
           </div>
         {:else if recovering}
           <div class="screen-controls">
-            <button data-touch-control="recover" on:click={() => control('recover')}>RESTART<br>PROCEDURE</button>
-            <button data-touch-control="discard" class="danger" on:click={() => control('discard')}>DISCARD</button>
+            <button data-touch-control="recover" on:click={() => control('recover')}>{$t('RESTART')}<br>{$t('PROCEDURE')}</button>
+            <button data-touch-control="discard" class="danger" on:click={() => control('discard')}>{$t('DISCARD')}</button>
           </div>
         {:else}
           <div class="screen-controls" class:single={session.status === 'idle'}>
-            <button data-touch-control={primaryControl} class:pressed={activeControl === primaryControl} on:click={() => control(primaryControl)}>{primaryLabel}</button>
+            <button data-touch-control={primaryControl} class:pressed={activeControl === primaryControl} on:click={() => control(primaryControl)}>{$t(primaryLabel)}</button>
             {#if session.status !== 'idle'}
-              <button data-touch-control="abort" class:pressed={activeControl === 'abort'} class="danger" on:click={() => control('abort')}>ABORT</button>
+              <button data-touch-control="abort" class:pressed={activeControl === 'abort'} class="danger" on:click={() => control('abort')}>{$t('ABORT')}</button>
             {/if}
           </div>
         {/if}
@@ -142,36 +143,36 @@
   </div>
   {#if screenView === 'procedure'}
     <button class="screen-view-toggle" data-touch-control="screen-view" class:pressed={activeControl === 'screen-view'} on:click={() => { activate('screen-view'); screenView = 'machine'; }}>
-      MACHINE STATUS
+      {$t('MACHINE STATUS')}
     </button>
   {/if}
   {#if session.status === 'error' && failure}
-    <div class="runtime-error-overlay" role="alertdialog" aria-modal="true" aria-label="Brewing needs attention">
+    <div class="runtime-error-overlay" role="alertdialog" aria-modal="true" aria-label={$t('Brewing needs attention')}>
       <div class="runtime-error-card">
-        <strong>{failure.kind === 'timeout' ? 'STEP TIMED OUT' : 'PROCEDURE ERROR'}</strong>
-        <h2>{failure.state_description || readable(failure.state || 'Unknown state')}</h2>
+        <strong>{failure.kind === 'timeout' ? $t('STEP TIMED OUT') : $t('PROCEDURE ERROR')}</strong>
+        <h2>{failure.state_description ? $pt(failure.state_description) : readable(failure.state || $t('Unknown state'))}</h2>
         {#if failure.timeout_s}
-          <p>No valid transition occurred within {Math.round(failure.timeout_s)} seconds.</p>
+          <p>{$t('No valid transition occurred within {seconds} seconds.', { seconds: Math.round(failure.timeout_s) })}</p>
         {:else}
-          <p>{failure.message}</p>
+          <p>{$t(failure.message)}</p>
         {/if}
         {#each (failure.criteria || []).slice(0, 2) as criterion}
           <div class="error-criterion">
-            <span>Required</span><code>{readable(criterion.expression)}</code>
+            <span>{$t('Required')}</span><code>{readable(criterion.expression)}</code>
             {#if criterion.observed?.length}
-              <small>Observed: {criterion.observed.map((item) => `${readable(item.name)} = ${item.value}`).join(', ')}</small>
+              <small>{$t('Observed:')} {criterion.observed.map((item) => `${readable(item.name)} = ${item.value}`).join(', ')}</small>
             {/if}
           </div>
         {/each}
         {#if failure.safe_shutdown_confirmed === false}
-          <p class="shutdown-warning">Outputs could not be confirmed safe. Disconnect heater power.</p>
+          <p class="shutdown-warning">{$t('Outputs could not be confirmed safe. Disconnect heater power.')}</p>
         {/if}
         <div class="error-actions" class:single={!session.screen.allowed_controls.includes('retry')}>
           {#if session.screen.allowed_controls.includes('retry')}
-            <button data-touch-control="retry" class:pressed={activeControl === 'retry'} on:click={() => control('retry')}>RETRY</button>
-            <button data-touch-control="skip" class:pressed={activeControl === 'skip'} on:click={() => control('skip')}>SKIP</button>
+            <button data-touch-control="retry" class:pressed={activeControl === 'retry'} on:click={() => control('retry')}>{$t('RETRY')}</button>
+            <button data-touch-control="skip" class:pressed={activeControl === 'skip'} on:click={() => control('skip')}>{$t('SKIP')}</button>
           {/if}
-          <button data-touch-control="abort" class="danger" class:pressed={activeControl === 'abort'} on:click={() => control('abort')}>ABORT</button>
+          <button data-touch-control="abort" class="danger" class:pressed={activeControl === 'abort'} on:click={() => control('abort')}>{$t('ABORT')}</button>
         </div>
       </div>
     </div>

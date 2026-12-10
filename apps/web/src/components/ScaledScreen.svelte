@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   // Wraps a touchscreen replica (272×480) and scales it to the space it
   // gets in the browser studio. The ⤢ button enlarges the same instance into
   // a window-filling overlay, so the replica keeps its state.
@@ -53,8 +54,8 @@
   <button
     class="scaled-screen-toggle"
     type="button"
-    aria-label={expanded ? `Close ${label}` : `Enlarge ${label}`}
-    title={expanded ? 'Close (Esc)' : 'Enlarge'}
+    aria-label={expanded ? $t('Close {screen}', { screen: label }) : $t('Enlarge {screen}', { screen: label })}
+    title={expanded ? $t('Close (Esc)') : $t('Enlarge')}
     on:click={toggle}
   >{expanded ? '✕' : '⤢'}</button>
   <div class="scaled-screen-stage" style:height={expanded ? null : `${reservedHeight}px`}>

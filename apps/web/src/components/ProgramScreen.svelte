@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pt, t } from '../lib/i18n';
   import type { ProgramSummary } from '../lib/model';
 
   export let programs: ProgramSummary[] = [];
@@ -63,20 +64,20 @@
   }
 </script>
 
-<section class="brewie-screen program-screen" aria-label="Brewie program selection" on:touchstart|capture={handleTouch} on:touchmove|capture={handleTouch}>
+<section class="brewie-screen program-screen" aria-label={$t('Brewie program selection')} on:touchstart|capture={handleTouch} on:touchmove|capture={handleTouch}>
   {#if touchMarker.visible}
     <div class="touch-marker" style={`left: ${touchMarker.x - 10}px; top: ${touchMarker.y - 10}px;`} aria-hidden="true"></div>
   {/if}
-  <header><strong>BREWIE NEXT</strong><span>READY</span></header>
+  <header><strong>BREWIE NEXT</strong><span>{$t('READY')}</span></header>
   <div class="screen-body local-program-view">
     <div>
-      <h2>Programs</h2>
-      <p>What would you like the Brewie to do?</p>
+      <h2>{$t('Programs')}</h2>
+      <p>{$t('What would you like the Brewie to do?')}</p>
     </div>
     <div class="local-program-list">
       {#each categories as category}
         <div class="local-program-category">
-          <small>{categoryLabels[category]}</small>
+          <small>{$t(categoryLabels[category])}</small>
           {#each programs.filter((program) => program.category === category) as program}
             <button
               data-touch-control={`program:${program.id}`}
@@ -85,13 +86,13 @@
               disabled={program.status !== 'available' || Boolean(loadingProgram)}
               on:click={() => select(program)}
             >
-              <strong>{program.label}</strong>
-              <span>{loadingProgram === program.id ? 'OPENING…' : program.status === 'available' ? 'OPEN' : 'IN DESIGN'}</span>
+              <strong>{$pt(program.label)}</strong>
+              <span>{loadingProgram === program.id ? $t('OPENING…') : program.status === 'available' ? $t('OPEN') : $t('IN DESIGN')}</span>
             </button>
           {/each}
         </div>
       {/each}
     </div>
   </div>
-  <div class="program-screen-footer">SELECT A PROGRAM</div>
+  <div class="program-screen-footer">{$t('SELECT A PROGRAM')}</div>
 </section>

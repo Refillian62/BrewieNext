@@ -28,7 +28,12 @@ describe('translate', () => {
   it('fills in placeholders in both languages', async () => {
     const { translate } = await fresh();
     expect(translate('en', 'Runner command failed: {error}', { error: 'boom' })).toBe('Runner command failed: boom');
-    expect(translate('nl', 'Runner command failed: {error}', { error: 'boom' })).toBe('Opdracht aan de runner mislukt: boom');
+    expect(translate('nl', 'Runner command failed: {error}', { error: 'boom' })).toBe('Opdracht aan de uitvoering mislukt: boom');
+  });
+
+  it('shows an empty value for a missing parameter value', async () => {
+    const { translate } = await fresh();
+    expect(translate('en', 'Runner moved to {procedure}.', { procedure: undefined })).toBe('Runner moved to .');
   });
 
   it('keeps an unknown placeholder visible', async () => {
@@ -47,6 +52,11 @@ describe('program texts', () => {
     const { translateProgram } = await fresh();
     expect(translateProgram('nl', 'A brand-new maintainer step')).toBe('A brand-new maintainer step');
     expect(translateProgram('en', 'Mash temperature')).toBe('Mash temperature');
+  });
+
+  it('also knows app texts shown on the Brewie screen', async () => {
+    const { translateProgram } = await fresh();
+    expect(translateProgram('nl', 'Programs')).toBe('Programma’s');
   });
 
   it('passes empty and missing values through', async () => {

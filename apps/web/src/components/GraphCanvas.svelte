@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pt, t } from '../lib/i18n';
   import { SvelteFlow, Background, Controls, MiniMap, MarkerType } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import type { BrewGraph } from '../lib/model';
@@ -18,7 +19,7 @@
   $: flowNodes = graph.nodes.map((node) => ({
     id: node.id,
     position: node.position,
-    data: { label: node.label, procedure: node.procedure },
+    data: { label: $pt(node.label), procedure: node.procedure },
     type: 'default',
     class: [activeNodes.includes(node.id) || node.id === activeNode ? 'active-node' : '', completedNodes.includes(node.id) ? 'completed-node' : '', skippedNodes.includes(node.id) ? 'skipped-node' : '', node.parallel_group ? 'parallel-node' : ''].filter(Boolean).join(' ')
   }));
@@ -28,7 +29,7 @@
   $: flowEdges = graph.edges.map((edge) => ({
     ...edge,
     markerEnd: { type: MarkerType.ArrowClosed },
-    label: edge.label || edge.choice_value || ''
+    label: $pt(edge.label || edge.choice_value || '')
   }));
 
   function nodeClick({ node }: { node: { id: string } }) {
@@ -37,9 +38,9 @@
 </script>
 
 <div class="graph-canvas" style={`height:${graphHeight}px`}>
-  <div class="graph-meta">{flowNodes.length} procedures · ordered workflow</div>
+  <div class="graph-meta">{$t('{count} procedures · ordered workflow', { count: flowNodes.length })}</div>
   {#if legacyRenderer}
-    <div class="legacy-graph" aria-label="Brewing procedure nodes">
+    <div class="legacy-graph" aria-label={$t('Brewing procedure nodes')}>
       {#each flowNodes as node}
         <button class:legacy-active={activeNodes.includes(node.id) || node.id === activeNode} class:legacy-complete={completedNodes.includes(node.id)} class:legacy-skipped={skippedNodes.includes(node.id)} on:click={() => onSelect(node.id)}>
           <strong>{node.data.label}</strong>

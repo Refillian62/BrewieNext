@@ -11,7 +11,8 @@
   import PairingPanel from './components/PairingPanel.svelte';
   import ScaledScreen from './components/ScaledScreen.svelte';
   import LanguageSwitch from './components/LanguageSwitch.svelte';
-  import { pt, t } from './lib/i18n';
+  import { get } from 'svelte/store';
+  import { language, pt, t, translate, translateProgram, type Language, type Params } from './lib/i18n';
   import SidebarResizer from './components/SidebarResizer.svelte';
   import { DEFAULT_SIDEBAR_WIDTH, loadSidebarWidth } from './lib/previewLayout';
   import BusyOverlay from './components/BusyOverlay.svelte';
@@ -48,6 +49,8 @@
   let selectedProgramId = '';
   let dismissedTerminalSessionId: string | null = null;
   let busyMessage = '';
+  // Translate texts set from script code (notice line, dialogs) in the current language.
+  const tr = (text: string, params?: Params) => translate(get(language), text, params);
   let programSync: ProgramSyncStatus | null = null;
   let programSyncBusy = false;
   let dialog: { title: string; message: string; confirmLabel: string; danger: boolean; resolve: (value: boolean) => void } | null = null;
@@ -106,7 +109,7 @@
           answerRemoteControl(true);
         }
       } catch (error) {
-        message = `Runtime connection failed: ${error instanceof Error ? error.message : String(error)}`;
+        message = tr('Runtime connection failed: {error}', { error: error instanceof Error ? error.message : String(error) });
       } finally {
         runtimePolling = false;
       }
@@ -154,8 +157,8 @@
     };
   });
 
-  function ask(title: string, text: string, confirmLabel = 'CONFIRM', danger = false): Promise<boolean> {
-    return new Promise((resolve) => { dialog = { title, message: text, confirmLabel, danger, resolve }; });
+  function ask(title: string, text: string, confirmLabel = tr('CONFIRM'), danger = false): Promise<boolean> {
+    return new Promise((resolve) => { dialog = { title: tr(title), message: tr(text), confirmLabel: tr(confirmLabel), danger, resolve }; });
   }
 
   function closeDialog(result: boolean) {
@@ -164,12 +167,13 @@
     active?.resolve(result);
   }
 
-  function programSyncLabel() {
-    if (!programSync?.configured) return 'GITHUB NOT CONFIGURED';
-    if (!programSync.initialized) return `${programSync.branch || 'main'} · NOT LOADED`;
-    if (programSync.dirty || programSync.ahead) return `${programSync.branch || 'main'} · LOCAL CHANGES`;
-    if (programSync.behind) return `${programSync.branch || 'main'} · UPDATE AVAILABLE`;
-    return `${programSync.branch || 'main'} · SAVED`;
+  function programSyncLabel(lang: Language) {
+    const branch = programSync?.branch || 'main';
+    if (!programSync?.configured) return translate(lang, 'GITHUB NOT CONFIGURED');
+    if (!programSync.initialized) return translate(lang, '{branch} · NOT LOADED', { branch });
+    if (programSync.dirty || programSync.ahead) return translate(lang, '{branch} · LOCAL CHANGES', { branch });
+    if (programSync.behind) return translate(lang, '{branch} · UPDATE AVAILABLE', { branch });
+    return translate(lang, '{branch} · SAVED', { branch });
   }
 
   async function refreshProgramSync() {
@@ -179,21 +183,21 @@
   async function loadFromGitHub() {
     if (!programSync?.configured || programSyncBusy) return;
     if (procedureDirty || nodeDirty) {
-      message = 'Save the open procedure or workflow changes before loading from GitHub.';
+      message = tr('Save the open procedure or workflow changes before loading from GitHub.');
       return;
     }
     if (!programSync.load_allowed) {
-      message = 'GitHub Load is locked while a brew session is active.';
+      message = tr('GitHub Load is locked while a brew session is active.');
       return;
     }
     const confirmed = await ask(
-      'Load procedures from GitHub?',
-      `Load the latest ${programSync.branch || 'main'} workflow set? Unsaved files in the repository will be protected.`,
-      'LOAD'
+      tr('Load procedures from GitHub?'),
+      tr('Load the latest {branch} workflow set? Unsaved files in the repository will be protected.', { branch: programSync.branch || 'main' }),
+      tr('LOAD')
     );
     if (!confirmed) return;
     programSyncBusy = true;
-    message = 'Loading and validating procedures from GitHub…';
+    message = tr('Loading and validating procedures from GitHub…');
     try {
       programSync = await loadProgramsFromGitHub();
       programs = await loadPrograms(false);
@@ -205,9 +209,9 @@
         selectedProcedure.set(await loadProcedure(activeNode.procedure));
       }
       selectedState = '';
-      message = `Loaded and validated ${programSync.branch || 'main'} at ${programSync.head || 'latest commit'}.`;
+      message = tr('Loaded and validated {branch} at {head}.', { branch: programSync.branch || 'main', head: programSync.head || tr('latest commit') });
     } catch (error) {
-      message = `GitHub Load failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('GitHub Load failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
       await refreshProgramSync();
     } finally {
       programSyncBusy = false;
@@ -217,18 +221,18 @@
   async function saveToGitHub() {
     if (!programSync?.configured || programSyncBusy) return;
     if (procedureDirty || nodeDirty) {
-      message = 'Save the open procedure or workflow changes before saving to GitHub.';
+      message = tr('Save the open procedure or workflow changes before saving to GitHub.');
       return;
     }
     programSyncBusy = true;
-    message = 'Validating and saving procedures to GitHub…';
+    message = tr('Validating and saving procedures to GitHub…');
     try {
       programSync = await saveProgramsToGitHub();
       message = programSync.changed
-        ? `Committed and pushed procedures to GitHub ${programSync.branch || 'main'} at ${programSync.head}. GitHub validation runs afterward.`
-        : 'No new procedure changes; GitHub is already up to date.';
+        ? tr('Committed and pushed procedures to GitHub {branch} at {head}. GitHub validation runs afterward.', { branch: programSync.branch || 'main', head: programSync.head })
+        : tr('No new procedure changes; GitHub is already up to date.');
     } catch (error) {
-      message = `GitHub Save failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('GitHub Save failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
       await refreshProgramSync();
     } finally {
       programSyncBusy = false;
@@ -258,7 +262,7 @@
     if (mode !== 'runtime' && !allowNavigation()) return;
     const program = programs.find((candidate) => candidate.workflow === currentGraph.name);
     if (program?.status !== 'available') {
-      message = `${program?.label || currentGraph.name} is still in design and cannot run yet.`;
+      message = tr('{program} is still in design and cannot run yet.', { program: program?.label || currentGraph.name });
       return;
     }
     editorMode.set('runtime');
@@ -274,7 +278,7 @@
   async function openProgram(program: ProgramSummary) {
     if (!allowNavigation()) return;
     if (!program.workflow) {
-      message = `${program.label} does not have a workflow document yet.`;
+      message = tr('{program} does not have a workflow document yet.', { program: program.label });
       return;
     }
     try {
@@ -302,10 +306,10 @@
       editorMode.set(kioskMode ? 'runtime' : 'overview');
       setIdleRuntimeScreen();
       message = program.status === 'available'
-        ? kioskMode ? `${program.label} selected. Press START when the machine is ready.` : `Opened ${program.label}.`
-        : `Opened ${program.label} draft. Add its first procedure to begin designing it.`;
+        ? kioskMode ? tr('{program} selected. Press START when the machine is ready.', { program: translateProgram(get(language), program.label) }) : tr('Opened {program}.', { program: translateProgram(get(language), program.label) })
+        : tr('Opened {program} draft. Add its first procedure to begin designing it.', { program: translateProgram(get(language), program.label) });
     } catch (error) {
-      message = `Program load failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Program load failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function selectRecipe(id: string) {
@@ -313,15 +317,15 @@
     try {
       currentRecipe = await loadRecipe(id);
       recipeDirty = false;
-      message = `Loaded recipe ${currentRecipe.name}.`;
+      message = tr('Loaded recipe {recipe}.', { recipe: currentRecipe.name });
     } catch (error) {
-      message = `Recipe load failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Recipe load failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   function editRecipe(recipe: Recipe) {
     currentRecipe = recipe;
     recipeDirty = true;
-    message = `Recipe ${recipe.name} has unsaved changes.`;
+    message = tr('Recipe {recipe} has unsaved changes.', { recipe: recipe.name });
   }
   function newRecipe() {
     if (!allowNavigation()) return;
@@ -360,15 +364,15 @@
       yeasts: []
     };
     recipeDirty = true;
-    message = 'New recipe draft created. Change its ID and details before saving.';
+    message = tr('New recipe draft created. Change its ID and details before saving.');
   }
   async function validateCurrentRecipe() {
     if (!currentRecipe) return;
     try {
       const result = await validateRecipe(currentRecipe);
-      message = result.valid ? 'Recipe is valid.' : `Recipe has ${result.errors.length} validation error(s): ${result.errors[0] || ''}`;
+      message = result.valid ? tr('Recipe is valid.') : tr('Recipe has {count} validation error(s): {first}', { count: result.errors.length, first: result.errors[0] || '' });
     } catch (error) {
-      message = `Recipe validation failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Recipe validation failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function saveCurrentRecipe() {
@@ -376,15 +380,15 @@
     try {
       const result = await validateRecipe(currentRecipe);
       if (!result.valid) {
-        message = `Recipe not saved: ${result.errors[0] || 'validation failed'}`;
+        message = tr('Recipe not saved: {reason}', { reason: result.errors[0] || tr('validation failed') });
         return;
       }
       await saveRecipe(currentRecipe);
       recipes = await loadRecipes();
       recipeDirty = false;
-      message = `Saved recipe ${currentRecipe.name}.`;
+      message = tr('Saved recipe {recipe}.', { recipe: currentRecipe.name });
     } catch (error) {
-      message = `Recipe save failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Recipe save failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function useCurrentRecipe() {
@@ -392,7 +396,7 @@
     try {
       const result = await validateRecipe(currentRecipe);
       if (!result.valid) {
-        message = `Cannot use recipe: ${result.errors[0] || 'validation failed'}`;
+        message = tr('Cannot use recipe: {reason}', { reason: result.errors[0] || tr('validation failed') });
         return;
       }
       await saveRecipe(currentRecipe);
@@ -402,9 +406,9 @@
       simulationPlan = null;
       runtimeSnapshot = null;
       editorMode.set('overview');
-      message = `Brew workflow prepared with ${currentRecipe.name}.`;
+      message = tr('Brew workflow prepared with {recipe}.', { recipe: currentRecipe.name });
     } catch (error) {
-      message = `Preparing brew failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Preparing brew failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   function debug(message: string) {
@@ -472,12 +476,12 @@
       active_state: '',
       status: 'idle',
       screen: {
-        title: selectedProgram ? `${selectedProgram.label} ready` : 'BrewieNext ready',
+        title: selectedProgram ? tr('{program} ready', { program: translateProgram(get(language), selectedProgram.label) }) : tr('BrewieNext ready'),
         message: kioskMode
           ? selectedProgram
-            ? `${selectedProgram.label} is selected. Press START to begin hardware mode.`
-            : 'Choose Programs to select a machine workflow, or use Machine status.'
-          : 'Select a recipe and start simulation or hardware mode.',
+            ? tr('{program} is selected. Press START to begin hardware mode.', { program: translateProgram(get(language), selectedProgram.label) })
+            : tr('Choose Programs to select a machine workflow, or use Machine status.')
+          : tr('Select a recipe and start simulation or hardware mode.'),
         footer_message: '',
         status: 'idle',
         readouts: [],
@@ -491,7 +495,7 @@
 
   async function prepareSimulation() {
     if (!currentRecipe) {
-      message = 'Load or select a recipe before starting the simulation.';
+      message = tr('Load or select a recipe before starting the simulation.');
       return;
     }
     try {
@@ -502,14 +506,14 @@
       const existing = await loadRuntimeStatus();
       if (existing.status !== 'idle') {
         applyRuntimeSnapshot(existing);
-        message = `${existing.mode === 'hardware' ? 'Hardware brew' : 'Simulation'} session restored.`;
+        message = tr('{mode} session restored.', { mode: existing.mode === 'hardware' ? tr('Hardware brew') : tr('Simulation') });
       } else {
         simulationElapsed = 0;
         simulationRunning = false;
-        message = `Runner ready: estimated ${formatSimulationTime(simulationPlan.totalSeconds)} at 1×, ${formatSimulationTime(simulationPlan.totalSeconds / 60)} at 60×.`;
+        message = tr('Runner ready: estimated {time} at 1×, {fast} at 60×.', { time: formatSimulationTime(simulationPlan.totalSeconds), fast: formatSimulationTime(simulationPlan.totalSeconds / 60) });
       }
     } catch (error) {
-      message = `Simulation setup failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Simulation setup failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function startSimulation() {
@@ -517,50 +521,50 @@
     try {
       if (activeRuntime(runtimeSnapshot)) {
         if (runtimeSnapshot?.status === 'paused') applyRuntimeSnapshot(await controlRuntime('resume'));
-        else if (runtimeSnapshot?.status === 'waiting_for_input') message = 'The runner is waiting for the choice shown on the local screen.';
+        else if (runtimeSnapshot?.status === 'waiting_for_input') message = tr('The runner is waiting for the choice shown on the local screen.');
         return;
       }
       applyRuntimeSnapshot(await startRuntime({ mode: 'simulation', recipe_id: currentRecipe.id, workflow: currentGraph.name, speed: simulationSpeed }));
-      message = `Authoritative simulation running at ${simulationSpeed}×.`;
+      message = tr('Authoritative simulation running at {speed}×.', { speed: simulationSpeed });
     } catch (error) {
-      message = `Simulation start failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Simulation start failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
   async function pauseSimulation() {
     try {
       applyRuntimeSnapshot(await controlRuntime('pause'));
-      message = `Runner paused at ${formatSimulationTime(simulationElapsed)}.`;
+      message = tr('Runner paused at {time}.', { time: formatSimulationTime(simulationElapsed) });
     } catch (error) {
-      message = `Pause failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Pause failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
   async function resetSimulation() {
     if (!currentRecipe) return;
     if (runtimeSnapshot?.mode === 'hardware' && !['complete', 'error', 'aborted'].includes(runtimeSnapshot.status)) {
-      message = 'Abort the hardware brew explicitly before starting a simulation.';
+      message = tr('Abort the hardware brew explicitly before starting a simulation.');
       return;
     }
     try {
       if (activeRuntime(runtimeSnapshot)) await controlRuntime('abort');
       applyRuntimeSnapshot(await startRuntime({ mode: 'simulation', recipe_id: currentRecipe.id, workflow: currentGraph.name, speed: simulationSpeed }));
-      message = 'Simulation restarted from the first procedure.';
+      message = tr('Simulation restarted from the first procedure.');
     } catch (error) {
-      message = `Simulation reset failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Simulation reset failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
   async function startHardwareRuntime() {
-    if (busyMessage || !currentRecipe || !await ask('Start real brew?', 'The runner will make the AVR safe with P999, initialize it, and then operate heaters, pumps, and valves.', 'START BREW', true)) return;
-    if (activeRuntime(runtimeSnapshot) && !await ask('Replace active session?', 'The active runner must be aborted and all outputs closed before a new brew can start.', 'ABORT & REPLACE', true)) return;
+    if (busyMessage || !currentRecipe || !await ask(tr('Start real brew?'), tr('The runner will make the AVR safe with P999, initialize it, and then operate heaters, pumps, and valves.'), tr('START BREW'), true)) return;
+    if (activeRuntime(runtimeSnapshot) && !await ask(tr('Replace active session?'), tr('The active runner must be aborted and all outputs closed before a new brew can start.'), tr('ABORT & REPLACE'), true)) return;
     busyMessage = 'STARTING BREW…';
-    message = 'Making the machine safe and initializing the AVR…';
+    message = tr('Making the machine safe and initializing the AVR…');
     try {
       if (activeRuntime(runtimeSnapshot)) {
         await controlRuntime('abort');
       }
       applyRuntimeSnapshot(await startRuntime({ mode: 'hardware', recipe_id: currentRecipe.id, workflow: currentGraph.name, confirm_hardware: true }));
-      message = 'Hardware runner started at 1×; AVR commands are live.';
+      message = tr('Hardware runner started at 1×; AVR commands are live.');
     } catch (error) {
-      message = `Hardware start failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Hardware start failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     } finally {
       busyMessage = '';
     }
@@ -569,16 +573,16 @@
     if (runtimeSnapshot?.mode !== 'simulation' || ['complete', 'error', 'aborted'].includes(runtimeSnapshot.status)) return;
     try {
       applyRuntimeSnapshot(await controlRuntime('set_speed', simulationSpeed));
-      message = `Simulation speed changed to ${simulationSpeed}×.`;
+      message = tr('Simulation speed changed to {speed}×.', { speed: simulationSpeed });
     } catch (error) {
-      message = `Speed change failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Speed change failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
   async function simulationControl(control: string) {
     if (busyMessage) return;
     try {
       if (!kioskMode && runtimeSnapshot?.mode === 'hardware' && !runtimeSnapshot.control.can_control) {
-        message = 'This browser is view-only. Request control and approve it on the touchscreen.';
+        message = tr('This browser is view-only. Request control and approve it on the touchscreen.');
         return;
       }
       if (control === 'recover') await recoverInterrupted('restart_current_procedure');
@@ -591,23 +595,23 @@
         const active = runtimeSnapshot?.procedures.find((procedure) => procedure.input);
         if (!active?.input) throw new Error('No active procedure is waiting for input');
         applyRuntimeSnapshot(await provideRuntimeInput(active.input.key, control.slice('input:'.length), active.procedure));
-        message = `Accepted ${control.slice('input:'.length)}; runner continuing.`;
+        message = tr('Accepted {choice}; runner continuing.', { choice: control.slice('input:'.length) });
       } else if (control === 'pause') {
         if (runtimeSnapshot?.status === 'paused') await startSimulation();
         else await pauseSimulation();
       } else if (control === 'retry' || control === 'skip') {
         if (control === 'skip' && !await ask(
-          'Skip failed procedure?',
-          'This advances to the next workflow step without completing the current one. All outputs remain off until the next step starts.',
-          'SKIP PROCEDURE',
+          tr('Skip failed procedure?'),
+          tr('This advances to the next workflow step without completing the current one. All outputs remain off until the next step starts.'),
+          tr('SKIP PROCEDURE'),
           true
         )) return;
         busyMessage = control === 'retry' ? 'RETRYING PROCEDURE…' : 'SKIPPING PROCEDURE…';
         try {
           applyRuntimeSnapshot(await controlRuntime(control));
           message = control === 'retry'
-            ? 'Failed state restarted from its safe entry point.'
-            : 'Failed workflow step skipped by the operator.';
+            ? tr('Failed state restarted from its safe entry point.')
+            : tr('Failed workflow step skipped by the operator.');
         } finally {
           busyMessage = '';
         }
@@ -617,39 +621,39 @@
       }
       else if (control === 'next_state') {
         if (!await ask(
-          'Advance to next state?',
-          `End ${runtimeSnapshot?.active_state?.replace(/_/g, ' ') || 'the current state'} now and run its cleanup actions?`,
-          'NEXT STATE',
+          tr('Advance to next state?'),
+          tr('End {state} now and run its cleanup actions?', { state: runtimeSnapshot?.active_state?.replace(/_/g, ' ') || tr('the current state') }),
+          tr('NEXT STATE'),
           true
         )) return;
         applyRuntimeSnapshot(await navigateRuntime('next_state'));
-        message = `Runner advanced to ${runtimeSnapshot?.active_state?.replace(/_/g, ' ')}.`;
+        message = tr('Runner advanced to {state}.', { state: runtimeSnapshot?.active_state?.replace(/_/g, ' ') });
       } else if (control === 'previous_procedure' || control === 'next_procedure') {
         applyRuntimeSnapshot(await navigateRuntime(control === 'previous_procedure' ? 'previous' : 'next'));
-        message = `Runner moved to ${runtimeSnapshot?.active_procedure?.replace(/_/g, ' ')}.`;
+        message = tr('Runner moved to {procedure}.', { procedure: runtimeSnapshot?.active_procedure?.replace(/_/g, ' ') });
       } else if (control === 'programs') {
         showPrograms();
       } else if (control === 'abort') {
-        if (!await ask('Abort runner?', `Abort the ${runtimeSnapshot?.mode || 'active'} runner and close all outputs?`, 'ABORT', true)) return;
+        if (!await ask(tr('Abort runner?'), runtimeSnapshot?.mode === 'hardware' ? tr('Abort the hardware runner and close all outputs?') : tr('Abort the simulation runner and close all outputs?'), tr('ABORT'), true)) return;
         applyRuntimeSnapshot(await controlRuntime('abort'));
-        message = 'Runner aborted; all modeled outputs were closed.';
+        message = tr('Runner aborted; all modeled outputs were closed.');
       } else if (control === 'close_all') {
         machineStatus = await sendMachineCommand({ command: 'close_all' });
-        message = runtimeSnapshot?.mode === 'hardware' ? 'AVR acknowledged P999.' : 'Simulation outputs closed by user intervention.';
+        message = runtimeSnapshot?.mode === 'hardware' ? tr('AVR acknowledged P999.') : tr('Simulation outputs closed by user intervention.');
       } else if (control === 'reset_level') {
         machineStatus = await sendMachineCommand({ command: 'reset_level' });
-        message = 'Level reading reset by user intervention.';
+        message = tr('Level reading reset by user intervention.');
       } else if (control.startsWith('heater_target:')) {
         const [, id, rawTarget] = control.split(':');
         machineStatus = await sendMachineCommand({ device: id, target_C: Number(rawTarget) });
-        message = `${id.replace(/_/g, ' ')} target changed by user intervention.`;
+        message = tr('{id} target changed by user intervention.', { id: id.replace(/_/g, ' ') });
       } else if (control.startsWith('toggle:')) {
         const id = control.slice('toggle:'.length);
         machineStatus = await sendMachineCommand({ device: id, action: 'toggle' });
-        message = `${id.replace(/_/g, ' ')} changed by user intervention.`;
+        message = tr('{id} changed by user intervention.', { id: id.replace(/_/g, ' ') });
       }
     } catch (error) {
-      message = `Runner command failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Runner command failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -657,29 +661,29 @@
     try {
       await requestRuntimeControl();
       controlRequestSent = true;
-      message = 'Control requested. Approve this browser on the Brewie touchscreen.';
+      message = tr('Control requested. Approve this browser on the Brewie touchscreen.');
     } catch (error) {
-      message = `Control request failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Control request failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
   async function answerRemoteControl(allow: boolean) {
     const pending = runtimeSnapshot?.control.pending_request;
     if (!pending) return;
-    if (allow) allow = await ask('Allow remote control?', `Give ${pending.label} control of this Brewie for 15 minutes?`, 'ALLOW', true);
+    if (allow) allow = await ask(tr('Allow remote control?'), tr('Give {browser} control of this Brewie for 15 minutes?', { browser: pending.label }), tr('ALLOW'), true);
     try {
       applyRuntimeSnapshot(await permitRuntimeControl(pending.id, allow));
-      message = allow ? 'Remote browser control enabled for 15 minutes.' : 'Remote browser control denied.';
+      message = allow ? tr('Remote browser control enabled for 15 minutes.') : tr('Remote browser control denied.');
     } catch (error) {
-      message = `Control approval failed: ${error instanceof Error ? error.message : String(error)}`;
+      message = tr('Control approval failed: {error}', { error: error instanceof Error ? error.message : String(error) });
     }
   }
 
   async function recoverInterrupted(action: 'discard' | 'restart_current_procedure') {
     const restart = action === 'restart_current_procedure';
-    if (!await ask(restart ? 'Restart procedure?' : 'Discard interrupted brew?', restart ? 'The AVR will be made safe, then the interrupted procedure will restart from its beginning.' : 'This clears the saved interrupted session. It cannot be restored afterward.', restart ? 'RESTART' : 'DISCARD', true)) return;
+    if (!await ask(restart ? tr('Restart procedure?') : tr('Discard interrupted brew?'), restart ? tr('The AVR will be made safe, then the interrupted procedure will restart from its beginning.') : tr('This clears the saved interrupted session. It cannot be restored afterward.'), restart ? tr('RESTART') : tr('DISCARD'), true)) return;
     try { applyRuntimeSnapshot(await recoverRuntime(action)); }
-    catch (error) { message = `Recovery failed: ${error instanceof Error ? error.message : String(error)}`; }
+    catch (error) { message = tr('Recovery failed: {error}', { error: error instanceof Error ? error.message : String(error) }); }
   }
   function editNodeMetadata(field: 'label' | 'description', value: string) {
     const nodes = currentGraph.nodes.map((node) => node.id === currentNode.id ? { ...node, [field]: value } : node);
@@ -687,7 +691,7 @@
     graph.set(updatedGraph);
     selectedNode.set(nodes.find((node) => node.id === currentNode.id) || currentNode);
     nodeDirty = true;
-    message = `Workflow node changed. Save the node to update ${currentGraph.name}.`;
+    message = tr('Workflow node changed. Save the node to update {workflow}.', { workflow: currentGraph.name });
   }
   async function saveNodeMetadata() {
     if (!currentNode || !nodeDirty) return;
@@ -699,10 +703,10 @@
       graph.set(updated);
       selectedNode.set(updated.nodes.find((node) => node.id === currentNode.id) || currentNode);
       nodeDirty = false;
-      message = `Saved workflow node ${currentNode.label}.`;
+      message = tr('Saved workflow node {node}.', { node: currentNode.label });
       await refreshProgramSync();
     } catch (error) {
-      message = `Save node failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Save node failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function addProcedureToWorkflow(after?: string) {
@@ -711,7 +715,7 @@
     if (requested === null) return;
     const procedureId = requested.trim();
     if (!/^[a-z][a-z0-9_]*$/.test(procedureId)) {
-      message = 'Procedure IDs must use lowercase snake_case.';
+      message = tr('Procedure IDs must use lowercase snake_case.');
       return;
     }
     const defaultLabel = procedureId.replace(/_/g, ' ');
@@ -733,9 +737,9 @@
         selectedNode.set(updated.nodes[0]);
         selectedProcedure.set(await loadProcedure(updated.nodes[0].procedure));
       }
-      message = `Added ${procedureId}${after ? ` after ${after}` : ' at the end of the workflow'}.`;
+      message = after ? tr('Added {procedure} after {after}.', { procedure: procedureId, after }) : tr('Added {procedure} at the end of the workflow.', { procedure: procedureId });
     } catch (error) {
-      message = `Add procedure failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Add procedure failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
   async function removeCurrentWorkflowStep() {
@@ -749,22 +753,22 @@
       selectedNode.set(updated.nodes[0]);
       selectedState = '';
       editorMode.set('overview');
-      message = `Removed ${removedId} from the workflow; its procedure definition was preserved.`;
+      message = tr('Removed {procedure} from the workflow; its procedure definition was preserved.', { procedure: removedId });
     } catch (error) {
-      message = `Remove procedure failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Remove procedure failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
-  function selectState(id: string) { selectedState = id; message = `Selected state ${id}.`; }
+  function selectState(id: string) { selectedState = id; message = tr('Selected state {state}.', { state: id }); }
   function renameState(value: string) {
     if (!currentProcedure) return;
     const oldId = selectedState || currentProcedure.start_state;
     const newId = value.trim();
     if (!/^[a-z][a-z0-9_]*$/.test(newId)) {
-      message = 'State names must use lowercase snake_case.';
+      message = tr('State names must use lowercase snake_case.');
       return;
     }
     if (newId !== oldId && currentProcedure.states.some((state) => state.id === newId)) {
-      message = `State ${newId} already exists.`;
+      message = tr('State {newId} already exists.', { newId: newId });
       return;
     }
     if (newId === oldId) return;
@@ -786,7 +790,7 @@
     selectedState = newId;
     selectedProcedure.set(currentProcedure);
     procedureDirty = true;
-    message = `Renamed ${oldId} to ${newId}; transition targets were updated.`;
+    message = tr('Renamed {oldId} to {newId}; transition targets were updated.', { oldId: oldId, newId: newId });
   }
   function reorderState(sourceIndex: number, targetIndex: number) {
     if (!currentProcedure) return;
@@ -797,7 +801,7 @@
     currentProcedure = { ...currentProcedure, states };
     selectedProcedure.set(currentProcedure);
     procedureDirty = true;
-    message = `Moved ${state.id}; execution still begins at ${currentProcedure.start_state}.`;
+    message = tr('Moved {id}; execution still begins at {start}.', { id: state.id, start: currentProcedure.start_state });
   }
   function addState() {
     if (!currentProcedure) return;
@@ -817,14 +821,14 @@
     selectedState = id;
     selectedProcedure.set(currentProcedure);
     procedureDirty = true;
-    message = `Added ${id}. Rename it and define its actions and transitions.`;
+    message = tr('Added {id}. Rename it and define its actions and transitions.', { id: id });
   }
   function removeState(requestedStateId?: string) {
     if (!currentProcedure) return;
     const activeStateId = selectedState || currentProcedure.start_state;
     const stateId = requestedStateId || selectedState || currentProcedure.start_state;
     if (currentProcedure.states.length <= 1) {
-      message = 'A procedure must contain at least one state.';
+      message = tr('A procedure must contain at least one state.');
       return;
     }
     if (!window.confirm(`Remove state ${stateId}? Incoming transitions to it will also be removed.`)) return;
@@ -851,7 +855,7 @@
     if (activeStateId === stateId) selectedState = replacement;
     selectedProcedure.set(currentProcedure);
     procedureDirty = true;
-    message = `Removed ${stateId}${removedTransitions ? ` and ${removedTransitions} incoming transition(s)` : ''}.`;
+    message = removedTransitions ? tr('Removed {state} and {count} incoming transition(s).', { state: stateId, count: removedTransitions }) : tr('Removed {state}.', { state: stateId });
   }
   function editState(field: string, index: number, value: string) {
     if (!currentProcedure) return;
@@ -866,7 +870,7 @@
           actions[index] = JSON.parse(value);
           return { ...state, actions };
         } catch {
-          message = 'Action must contain valid JSON.';
+          message = tr('Action must contain valid JSON.');
           return state;
         }
       }
@@ -882,7 +886,7 @@
           on_exit[index] = JSON.parse(value);
           return { ...state, on_exit };
         } catch {
-          message = 'On-exit action must contain valid JSON.';
+          message = tr('On-exit action must contain valid JSON.');
           return state;
         }
       }
@@ -924,13 +928,13 @@
     currentProcedure = { ...currentProcedure, states };
     selectedProcedure.set(currentProcedure);
     procedureDirty = true;
-    message = `Draft changed for ${currentProcedure.name}. Validate before saving.`;
+    message = tr('Draft changed for {procedure}. Validate before saving.', { procedure: currentProcedure.name });
   }
   async function validateCurrent() {
     if (!currentProcedure) return;
     const resourceName = currentNode.procedure || currentProcedure.name;
     const result = await validateDraft(resourceName, { ...currentProcedure, name: resourceName });
-    message = result.valid ? 'Draft is valid.' : `Draft has ${result.issues.length} validation issue(s).`;
+    message = result.valid ? tr('Draft is valid.') : tr('Draft has {count} validation issue(s).', { count: result.issues.length });
   }
   async function saveCurrent() {
     if (!currentProcedure) return;
@@ -941,18 +945,18 @@
       currentProcedure = savedProcedure;
       selectedProcedure.set(savedProcedure);
       procedureDirty = false;
-      message = `Saved ${resourceName}.`;
+      message = tr('Saved {name}.', { name: resourceName });
       await refreshProgramSync();
     } catch (error) {
-      message = `Save failed: ${error instanceof Error ? error.message : 'unknown error'}`;
+      message = tr('Save failed: {error}', { error: error instanceof Error ? error.message : tr('unknown error') });
     }
   }
 </script>
 
-<svelte:head><title>BrewieNext Procedure Studio</title></svelte:head>
+<svelte:head><title>{$t('BrewieNext Procedure Studio')}</title></svelte:head>
 
 {#if kioskMode}
-  <main class="kiosk-layout" aria-label="Brewie hardware display">
+  <main class="kiosk-layout" aria-label={$t('Brewie hardware display')}>
     {#if mode === 'programs'}
       <ProgramScreen {programs} onSelect={openProgram} />
     {:else}
@@ -962,7 +966,7 @@
       <ConfirmDialog title={dialog.title} message={dialog.message} confirmLabel={dialog.confirmLabel} danger={dialog.danger} onConfirm={() => closeDialog(true)} onCancel={() => closeDialog(false)} />
     {/if}
     {#if busyMessage}
-      <BusyOverlay message={busyMessage} detail={busyMessage === 'STARTING BREW…' ? 'Making the machine safe and initializing the AVR. Please wait.' : 'Confirming safe outputs before changing workflow state.'} />
+      <BusyOverlay message={$t(busyMessage)} detail={busyMessage === 'STARTING BREW…' ? $t('Making the machine safe and initializing the AVR. Please wait.') : $t('Confirming safe outputs before changing workflow state.')} />
     {/if}
     <PairingPanel kiosk />
     <LanguageSwitch follow />
@@ -970,30 +974,30 @@
 {:else}
 <div class="app-shell">
   <header class="topbar">
-    <div><div class="brand">BREWIE<span>NEXT</span></div><div class="subtitle">Procedure Studio</div></div>
+    <div><div class="brand">BREWIE<span>NEXT</span></div><div class="subtitle">{$t('Procedure Studio')}</div></div>
     <nav>
-      <button class:active={mode === 'programs'} on:click={showPrograms}>Programs</button>
-      <button class:active={mode === 'recipes'} on:click={showRecipes}>Recipes</button>
-      <button class:active={mode === 'runtime'} on:click={showRuntime} disabled={programs.find((program) => program.workflow === currentGraph.name)?.status === 'design'}>Live brew</button>
+      <button class:active={mode === 'programs'} on:click={showPrograms}>{$t('Programs')}</button>
+      <button class:active={mode === 'recipes'} on:click={showRecipes}>{$t('Recipes')}</button>
+      <button class:active={mode === 'runtime'} on:click={showRuntime} disabled={programs.find((program) => program.workflow === currentGraph.name)?.status === 'design'}>{$t('Live brew')}</button>
       {#if programSync}
-        <span class="sync-status">{programSyncLabel()}</span>
-        <button on:click={loadFromGitHub} disabled={!programSync.configured || !programSync.load_allowed || programSyncBusy}>Load</button>
-        <button class="primary" on:click={saveToGitHub} disabled={!programSync.configured || !programSync.initialized || programSyncBusy}>Save GitHub</button>
+        <span class="sync-status">{programSyncLabel($language)}</span>
+        <button on:click={loadFromGitHub} disabled={!programSync.configured || !programSync.load_allowed || programSyncBusy}>{$t('Load')}</button>
+        <button class="primary" on:click={saveToGitHub} disabled={!programSync.configured || !programSync.initialized || programSyncBusy}>{$t('Save GitHub')}</button>
       {/if}
-      <span class="connection">● LOCAL</span>
+      <span class="connection">● {$t('LOCAL')}</span>
       <LanguageSwitch />
     </nav>
   </header>
 
-  <div class="notice">{message}</div>
+  <div class="notice">{$t(message)}</div>
 
   {#if mode === 'programs'}
     <main class="programs-layout" style:--sidebar-width={`${sidebarWidth}px`}>
       <ProgramCatalog {programs} onOpen={openProgram} />
       <aside class="runtime-sidebar program-previews">
         <SidebarResizer bind:width={sidebarWidth} />
-        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · PROGRAMS</div><ScaledScreen label="local Brewie screen"><ProgramScreen {programs} onSelect={openProgram} /></ScaledScreen></div>
-        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · READY</div><ScaledScreen label="Brewmaster status"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">{$t('LOCAL BREWIE SCREEN · PROGRAMS')}</div><ScaledScreen label={$t('local Brewie screen')}><ProgramScreen {programs} onSelect={openProgram} /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">{$t('BREWMASTER STATUS · READY')}</div><ScaledScreen label={$t('Brewmaster status')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
       </aside>
     </main>
   {:else if mode === 'recipes'}
@@ -1004,31 +1008,31 @@
     <main class="runtime-layout" style:--sidebar-width={`${sidebarWidth}px`}>
       <section class="runtime-graph">
         {#if runtimeSnapshot && !runtimeSnapshot.control.can_control}
-          <div class="control-banner"><span>{controlRequestSent ? 'Waiting for touchscreen approval…' : runtimeSnapshot.mode === 'hardware' ? 'Remote browser is monitoring only.' : 'Hardware control requires touchscreen approval.'}</span><div class="actions"><button class="primary" disabled={controlRequestSent} on:click={askForRemoteControl}>Request control</button></div></div>
+          <div class="control-banner"><span>{controlRequestSent ? $t('Waiting for touchscreen approval…') : runtimeSnapshot.mode === 'hardware' ? $t('Remote browser is monitoring only.') : $t('Hardware control requires touchscreen approval.')}</span><div class="actions"><button class="primary" disabled={controlRequestSent} on:click={askForRemoteControl}>{$t('Request control')}</button></div></div>
         {:else if runtimeSnapshot?.control.can_control && runtimeSnapshot?.control.controller === 'browser'}
-          <div class="control-banner"><span>Remote machine control permitted for this browser.</span></div>
+          <div class="control-banner"><span>{$t('Remote machine control permitted for this browser.')}</span></div>
         {/if}
         <div class="section-heading runtime-heading">
-          <div><div class="eyebrow">LIVE ORCHESTRATION · {runtimeSnapshot?.status.toUpperCase() || 'READY'}</div><h1>{currentGraph.name}</h1></div>
+          <div><div class="eyebrow">{$t('LIVE ORCHESTRATION · {status}', { status: runtimeSnapshot ? $t(runtimeSnapshot.status.toUpperCase()) : $t('READY') })}</div><h1>{currentGraph.name}</h1></div>
           <div class="simulation-controls">
-            <button class="primary" on:click={simulationRunning ? pauseSimulation : startSimulation}>{simulationRunning ? 'Pause' : runtimeSnapshot?.status === 'paused' ? 'Resume' : runtimeSnapshot?.status === 'waiting_for_input' ? 'Waiting for input' : 'Start simulation'}</button>
-            <button on:click={resetSimulation}>Reset</button>
-            <label>Speed
+            <button class="primary" on:click={simulationRunning ? pauseSimulation : startSimulation}>{simulationRunning ? $t('Pause') : runtimeSnapshot?.status === 'paused' ? $t('Resume') : runtimeSnapshot?.status === 'waiting_for_input' ? $t('Waiting for input') : $t('Start simulation')}</button>
+            <button on:click={resetSimulation}>{$t('Reset')}</button>
+            <label>{$t('Speed')}
               <select bind:value={simulationSpeed} on:change={setRuntimeSpeed} disabled={runtimeSnapshot?.mode === 'hardware'}>
                 <option value={1}>1×</option><option value={10}>10×</option><option value={30}>30×</option><option value={60}>60× · 5 h → 5 min</option><option value={120}>120×</option>
               </select>
             </label>
-            <button class="danger" on:click={startHardwareRuntime}>Start hardware</button>
-            <button on:click={showOverview}>Back to editor</button>
+            <button class="danger" on:click={startHardwareRuntime}>{$t('Start hardware')}</button>
+            <button on:click={showOverview}>{$t('Back to editor')}</button>
           </div>
         </div>
         <div class="simulation-status">
-          <div><strong>{runtimeSnapshot?.active_procedure?.replace(/_/g, ' ') || 'Ready'}</strong><span>{runtimeSnapshot?.active_state || 'Runner not started'}</span></div>
+          <div><strong>{runtimeSnapshot?.active_procedure?.replace(/_/g, ' ') || $t('Ready')}</strong><span>{runtimeSnapshot?.active_state || $t('Runner not started')}</span></div>
           <div class="simulation-clock"><strong>{formatSimulationTime(simulationElapsed)}</strong><span>/ {formatSimulationTime(simulationPlan?.totalSeconds || 0)}</span></div>
           <div class="simulation-progress"><span style={`width:${runtimeSnapshot ? (runtimeSnapshot.step_index + (runtimeSnapshot.screen.progress || 0) / 100) / Math.max(1, runtimeSnapshot.step_count) * 100 : 0}%`}></span></div>
-          <div class="simulation-timeline" aria-label="Simulated brew procedure timing">
+          <div class="simulation-timeline" aria-label={$t('Simulated brew procedure timing')}>
             {#each simulationSegments() as segment}
-              <span class:active={simulationElapsed >= segment.start && simulationElapsed < segment.end} class:complete={simulationElapsed >= segment.end} style={`width:${simulationPlan ? (segment.end - segment.start) / simulationPlan.totalSeconds * 100 : 0}%`} title={`${segment.label} · ${formatSimulationTime(segment.end - segment.start)}`}></span>
+              <span class:active={simulationElapsed >= segment.start && simulationElapsed < segment.end} class:complete={simulationElapsed >= segment.end} style={`width:${simulationPlan ? (segment.end - segment.start) / simulationPlan.totalSeconds * 100 : 0}%`} title={`${$pt(segment.label)} · ${formatSimulationTime(segment.end - segment.start)}`}></span>
             {/each}
           </div>
         </div>
@@ -1036,14 +1040,14 @@
       </section>
       <aside class="runtime-sidebar">
         <SidebarResizer bind:width={sidebarWidth} />
-        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · {currentSession.active_procedure}</div><ScaledScreen label="local Brewie screen"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></ScaledScreen></div>
-        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · {runtimeSnapshot?.mode?.toUpperCase() || 'READY'}</div><ScaledScreen label="Brewmaster status"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">{$t('LOCAL BREWIE SCREEN · {procedure}', { procedure: currentSession.active_procedure })}</div><ScaledScreen label={$t('local Brewie screen')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">{$t('BREWMASTER STATUS · {mode}', { mode: runtimeSnapshot?.mode ? $t(runtimeSnapshot.mode.toUpperCase()) : $t('READY') })}</div><ScaledScreen label={$t('Brewmaster status')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
       </aside>
     </main>
   {:else if mode === 'procedure' && currentProcedure}
     <main class="procedure-layout">
       <section class="workspace">
-        <div class="section-heading"><div><button on:click={showOverview}>← Workflow</button><div class="eyebrow">SUBPROCEDURE</div><h1>{currentProcedure.name}</h1></div><div class="workflow-actions"><button on:click={() => addProcedureToWorkflow(currentNode.id)}>+ Procedure after</button><button class="danger" on:click={removeCurrentWorkflowStep}>Remove from workflow</button><button class="primary" on:click={validateCurrent}>Validate procedure</button></div></div>
+        <div class="section-heading"><div><button on:click={showOverview}>{$t('← Workflow')}</button><div class="eyebrow">{$t('SUBPROCEDURE')}</div><h1>{currentProcedure.name}</h1></div><div class="workflow-actions"><button on:click={() => addProcedureToWorkflow(currentNode.id)}>{$t('+ Procedure after')}</button><button class="danger" on:click={removeCurrentWorkflowStep}>{$t('Remove from workflow')}</button><button class="primary" on:click={validateCurrent}>{$t('Validate procedure')}</button></div></div>
         <ProcedureStateGraph procedure={currentProcedure} selectedState={selectedState || currentProcedure.start_state} onSelect={selectState} onReorder={reorderState} onAdd={addState} onRemove={removeState} />
       </section>
       <StateInspector node={currentNode} procedure={currentProcedure} selectedStateId={selectedState || currentProcedure.start_state} onStateEdit={editState} onStateRename={renameState} onNodeEdit={editNodeMetadata} onNodeSave={saveNodeMetadata} onValidate={validateCurrent} onSave={saveCurrent} />
@@ -1051,23 +1055,23 @@
   {:else}
     <main class="studio-layout">
       <section class="workspace">
-        <div class="section-heading"><div><button on:click={showPrograms}>← Programs</button><div class="eyebrow">ORDERED MACHINE WORKFLOW{programs.find((program) => program.workflow === currentGraph.name)?.status === 'design' ? ' · DRAFT' : ''}</div><h1>{currentGraph.description}</h1></div><div class="workflow-actions"><button on:click={() => addProcedureToWorkflow()}>+ Procedure at end</button><button class="primary">Validate workflow</button></div></div>
+        <div class="section-heading"><div><button on:click={showPrograms}>{$t('← Programs')}</button><div class="eyebrow">{$t('ORDERED MACHINE WORKFLOW')}{programs.find((program) => program.workflow === currentGraph.name)?.status === 'design' ? $t(' · DRAFT') : ''}</div><h1>{$pt(currentGraph.description)}</h1></div><div class="workflow-actions"><button on:click={() => addProcedureToWorkflow()}>{$t('+ Procedure at end')}</button><button class="primary">{$t('Validate workflow')}</button></div></div>
         <GraphCanvas graph={currentGraph} activeNode={currentSession.active_node} onSelect={selectNode} />
       </section>
       {#if currentGraph.nodes.length}
         <StateInspector node={currentNode} procedure={currentProcedure} selectedStateId={selectedState} onStateEdit={editState} onStateRename={renameState} onNodeEdit={editNodeMetadata} onNodeSave={saveNodeMetadata} onValidate={validateCurrent} onSave={saveCurrent} />
       {:else}
-        <aside class="inspector"><div class="eyebrow">EMPTY WORKFLOW</div><h2>Start with a procedure</h2><p class="muted">Use “+ Procedure at end” to create or reuse the first procedure in this program.</p></aside>
+        <aside class="inspector"><div class="eyebrow">{$t('EMPTY WORKFLOW')}</div><h2>{$t('Start with a procedure')}</h2><p class="muted">{$t('Use “+ Procedure at end” to create or reuse the first procedure in this program.')}</p></aside>
       {/if}
     </main>
   {/if}
 
-  <footer><span>Draft / validated before save</span><span>Safety-critical execution remains on the engine</span></footer>
+  <footer><span>{$t('Draft / validated before save')}</span><span>{$t('Safety-critical execution remains on the engine')}</span></footer>
   {#if dialog}
     <ConfirmDialog title={dialog.title} message={dialog.message} confirmLabel={dialog.confirmLabel} danger={dialog.danger} onConfirm={() => closeDialog(true)} onCancel={() => closeDialog(false)} />
   {/if}
   {#if busyMessage}
-    <BusyOverlay message={busyMessage} detail="Making the machine safe and initializing the AVR. Please wait." />
+    <BusyOverlay message={$t(busyMessage)} detail={$t('Making the machine safe and initializing the AVR. Please wait.')} />
   {/if}
   <PairingPanel />
 </div>

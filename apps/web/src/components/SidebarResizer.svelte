@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   // Drag handle on the left edge of the browser studio's right column.
   // Dragging left widens the column; arrow keys change it in 20 px steps;
   // double-click resets it. The width is remembered in this browser.
@@ -58,12 +59,12 @@
   class="sidebar-resizer"
   class:dragging={dragStartX !== null}
   role="separator"
-  aria-label="Resize side panel"
+  aria-label={$t('Resize side panel')}
   aria-orientation="vertical"
   aria-valuenow={width}
   aria-valuemin={320}
   tabindex="0"
-  title="Drag to resize · double-click to reset"
+  title={$t('Drag to resize · double-click to reset')}
   on:pointerdown={onPointerDown}
   on:keydown={onKeydown}
   on:dblclick={reset}

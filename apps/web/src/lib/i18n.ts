@@ -5,7 +5,7 @@ import { nl } from './translations/nl';
 import { programsNl } from './translations/programs.nl';
 
 export type Language = 'en' | 'nl';
-export type Params = Record<string, string | number>;
+export type Params = Record<string, string | number | null | undefined>;
 
 const STORAGE_KEY = 'brewie-language';
 
@@ -16,7 +16,7 @@ export function isLanguage(value: unknown): value is Language {
 function format(text: string, params?: Params): string {
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name] ?? '') : match);
 }
 
 /** Translate an app text; English (or a missing Dutch entry) returns the key. */
@@ -30,7 +30,9 @@ export function translateProgram(lang: Language, text: string | null | undefined
   if (!text) return '';
   if (lang !== 'nl') return text;
   const key = text.trim();
-  return Object.prototype.hasOwnProperty.call(programsNl, key) ? programsNl[key] : text;
+  if (Object.prototype.hasOwnProperty.call(programsNl, key)) return programsNl[key];
+  // The Brewie screen also shows a few app texts (e.g. the idle screen).
+  return Object.prototype.hasOwnProperty.call(nl, key) ? nl[key] : text;
 }
 
 function initialLanguage(): Language {

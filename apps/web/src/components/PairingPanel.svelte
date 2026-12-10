@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { get } from 'svelte/store';
+  import { language, t, translate } from '../lib/i18n';
   // Device pairing UI.
   // - Touchscreen (kiosk): shows the six-digit code when a browser asks to pair.
   // - Browser on the home network: lets the user pair, shows pairing state,
@@ -28,7 +30,8 @@
   let open = false;
   let requestId = '';
   let code = '';
-  let label = typeof window !== 'undefined' ? `Browser on ${window.location.hostname}` : 'Browser';
+  const startLanguage = get(language);
+  let label = typeof window !== 'undefined' ? translate(startLanguage, 'Browser on {host}', { host: window.location.hostname }) : 'Browser';
   let busy = false;
   let error = '';
 
@@ -122,45 +125,45 @@
 {#if kiosk}
   {#if pending && pending.request_id !== dismissedRequest}
     <ConfirmDialog
-      title="Pair device"
-      message={`${pending.label} wants to control this Brewie. Enter code ${pending.code} in that browser. Only do this for your own devices.`}
-      confirmLabel="DONE"
+      title={$t('Pair device')}
+      message={$t('{device} wants to control this Brewie. Enter code {code} in that browser. Only do this for your own devices.', { device: pending.label, code: pending.code })}
+      confirmLabel={$t('DONE')}
       onConfirm={() => closeKioskDialog(false)}
       onCancel={() => closeKioskDialog(true)}
     />
   {/if}
 {:else if status && (status.required || status.paired)}
   <button class="pairing-badge" class:paired={status.paired} on:click={() => (open = true)}>
-    {status.paired ? 'Paired' : 'Not paired · view only'}
+    {status.paired ? $t('Paired') : $t('Not paired · view only')}
   </button>
 
   {#if open}
     <div class="confirm-overlay" role="presentation">
-      <div class="confirm-dialog pairing-dialog" role="dialog" aria-modal="true" aria-label="Pair this browser">
-        <h2>{status.paired ? 'This browser is paired' : 'Pair this browser'}</h2>
+      <div class="confirm-dialog pairing-dialog" role="dialog" aria-modal="true" aria-label={$t('Pair this browser')}>
+        <h2>{status.paired ? $t('This browser is paired') : $t('Pair this browser')}</h2>
         {#if status.paired}
-          <p>This browser may change procedures, recipes and settings on the Brewie.</p>
+          <p>{$t('This browser may change procedures, recipes and settings on the Brewie.')}</p>
           <div>
-            <button on:click={close}>CLOSE</button>
-            <button class="danger" disabled={busy} on:click={forget}>FORGET</button>
+            <button on:click={close}>{$t('CLOSE')}</button>
+            <button class="danger" disabled={busy} on:click={forget}>{$t('FORGET')}</button>
           </div>
         {:else if !requestId}
-          <p>To make changes from this browser, pair it once with the Brewie. A code will appear on the Brewie touchscreen.</p>
-          <label>Name for this browser
+          <p>{$t('To make changes from this browser, pair it once with the Brewie. A code will appear on the Brewie touchscreen.')}</p>
+          <label>{$t('Name for this browser')}
             <input bind:value={label} maxlength="60" />
           </label>
-          {#if error}<p class="pairing-error">{error}</p>{/if}
+          {#if error}<p class="pairing-error">{$t(error)}</p>{/if}
           <div>
-            <button on:click={close}>CANCEL</button>
-            <button class="primary" disabled={busy} on:click={requestCode}>SHOW CODE</button>
+            <button on:click={close}>{$t('CANCEL')}</button>
+            <button class="primary" disabled={busy} on:click={requestCode}>{$t('SHOW CODE')}</button>
           </div>
         {:else}
-          <p>Type the six-digit code shown on the Brewie touchscreen. It is valid for 2 minutes.</p>
-          <input class="pairing-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Pairing code" />
-          {#if error}<p class="pairing-error">{error}</p>{/if}
+          <p>{$t('Type the six-digit code shown on the Brewie touchscreen. It is valid for 2 minutes.')}</p>
+          <input class="pairing-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label={$t('Pairing code')} />
+          {#if error}<p class="pairing-error">{$t(error)}</p>{/if}
           <div>
-            <button on:click={() => { requestId = ''; error = ''; }}>BACK</button>
-            <button class="primary" disabled={busy || code.trim().length !== 6} on:click={submitCode}>PAIR</button>
+            <button on:click={() => { requestId = ''; error = ''; }}>{$t('BACK')}</button>
+            <button class="primary" disabled={busy || code.trim().length !== 6} on:click={submitCode}>{$t('PAIR')}</button>
           </div>
         {/if}
       </div>

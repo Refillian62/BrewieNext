@@ -3,7 +3,7 @@
   // makes the Brewie touchscreen adopt the language chosen in the studio.
   import { onDestroy, onMount } from 'svelte';
   import { loadLanguagePreference, saveLanguagePreference } from '../lib/api';
-  import { isLanguage, language, setLanguage, type Language } from '../lib/i18n';
+  import { isLanguage, language, setLanguage, t, type Language } from '../lib/i18n';
 
   export let follow = false;
 
@@ -36,7 +36,7 @@
 </script>
 
 {#if !follow}
-  <div class="language-switch" role="group" aria-label="Language">
+  <div class="language-switch" role="group" aria-label={$t('Language')}>
     <button type="button" aria-label="English" aria-pressed={$language === 'en'} class:active={$language === 'en'} on:click={() => choose('en')}>EN</button>
     <button type="button" aria-label="Nederlands" aria-pressed={$language === 'nl'} class:active={$language === 'nl'} on:click={() => choose('nl')}>NL</button>
   </div>
