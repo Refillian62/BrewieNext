@@ -2473,6 +2473,8 @@ def api_health():
             "initializationConfigured": avr_status["initializationConfigured"],
             "initializationComplete": avr_status["initializationComplete"],
             "calibrationFile": avr_status["calibrationFile"],
+            "safetyTrip": avr_status.get("safetyTrip"),
+            "heaterCutoffC": avr_status.get("heaterCutoffC"),
             "device": AVR_DEVICE,
             "error": avr_status["lastError"],
         },

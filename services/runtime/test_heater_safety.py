@@ -131,6 +131,15 @@ class BridgeTests(unittest.TestCase):
         self.assertIsNone(bridge.status()["safetyTrip"])
 
 
+class HealthTests(unittest.TestCase):
+    def test_health_reports_cutoff_and_trip_state(self):
+        from editor_backend import app
+        response = app.test_client().get("/api/health")
+        avr = response.get_json()["avr"]
+        self.assertIn("safetyTrip", avr)
+        self.assertEqual(avr["heaterCutoffC"], heater_cutoff_c())
+
+
 class SimulationTests(unittest.TestCase):
     def test_simulator_trips_and_locks_heaters_like_hardware(self):
         hal = SimulatedHAL()
