@@ -9,6 +9,9 @@
   import ProgramScreen from './components/ProgramScreen.svelte';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
   import PairingPanel from './components/PairingPanel.svelte';
+  import ScaledScreen from './components/ScaledScreen.svelte';
+  import SidebarResizer from './components/SidebarResizer.svelte';
+  import { DEFAULT_SIDEBAR_WIDTH, loadSidebarWidth } from './lib/previewLayout';
   import BusyOverlay from './components/BusyOverlay.svelte';
   import { addWorkflowStep, controlRuntime, createProcedure, loadGraph, loadMachineStatus, loadProcedure, loadPrograms, loadProgramsFromGitHub, loadProgramSyncStatus, loadRecipe, loadRecipes, loadRuntimeStatus, navigateRuntime, permitRuntimeControl, provideRuntimeInput, recoverRuntime, removeWorkflowStep, requestRuntimeControl, resolveGraph, saveProcedure, saveProgramsToGitHub, saveRecipe, sendMachineCommand, startRuntime, updateWorkflowStep, validateDraft, validateRecipe, type ProgramSyncStatus, type RuntimeStatus } from './lib/api';
   import { graph, session, selectedNode, selectedProcedure, editorMode, notice } from './lib/store';
@@ -47,6 +50,8 @@
   let programSyncBusy = false;
   let dialog: { title: string; message: string; confirmLabel: string; danger: boolean; resolve: (value: boolean) => void } | null = null;
   const kioskMode = typeof window !== 'undefined' && window.location.search.indexOf('kiosk=1') !== -1;
+  // Width of the browser studio's right column with the touchscreen replicas.
+  let sidebarWidth = typeof window !== 'undefined' ? loadSidebarWidth(window.innerWidth) : DEFAULT_SIDEBAR_WIDTH;
   const requestedRuntimeView = typeof window !== 'undefined' && window.location.search.indexOf('view=runtime') !== -1;
 
   if (kioskMode && typeof document !== 'undefined') document.body.classList.add('kiosk-body');
@@ -979,11 +984,12 @@
   <div class="notice">{message}</div>
 
   {#if mode === 'programs'}
-    <main class="programs-layout">
+    <main class="programs-layout" style:--sidebar-width={`${sidebarWidth}px`}>
       <ProgramCatalog {programs} onOpen={openProgram} />
       <aside class="runtime-sidebar program-previews">
-        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · PROGRAMS</div><ProgramScreen {programs} onSelect={openProgram} /></div>
-        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · READY</div><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></div>
+        <SidebarResizer bind:width={sidebarWidth} />
+        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · PROGRAMS</div><ScaledScreen label="local Brewie screen"><ProgramScreen {programs} onSelect={openProgram} /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · READY</div><ScaledScreen label="Brewmaster status"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
       </aside>
     </main>
   {:else if mode === 'recipes'}
@@ -991,7 +997,7 @@
       <RecipeEditor recipes={recipes} recipe={currentRecipe} onSelect={selectRecipe} onChange={editRecipe} onValidate={validateCurrentRecipe} onSave={saveCurrentRecipe} onUse={useCurrentRecipe} onNew={newRecipe} />
     </main>
   {:else if mode === 'runtime'}
-    <main class="runtime-layout">
+    <main class="runtime-layout" style:--sidebar-width={`${sidebarWidth}px`}>
       <section class="runtime-graph">
         {#if runtimeSnapshot && !runtimeSnapshot.control.can_control}
           <div class="control-banner"><span>{controlRequestSent ? 'Waiting for touchscreen approval…' : runtimeSnapshot.mode === 'hardware' ? 'Remote browser is monitoring only.' : 'Hardware control requires touchscreen approval.'}</span><div class="actions"><button class="primary" disabled={controlRequestSent} on:click={askForRemoteControl}>Request control</button></div></div>
@@ -1025,8 +1031,9 @@
         <GraphCanvas graph={currentGraph} activeNode={currentSession.active_node} activeNodes={runtimeSnapshot?.active_nodes || [currentSession.active_node]} completedNodes={runtimeSnapshot?.completed_nodes || []} skippedNodes={runtimeSnapshot?.skipped_nodes || []} onSelect={selectNode} />
       </section>
       <aside class="runtime-sidebar">
-        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · {currentSession.active_procedure}</div><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></div>
-        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · {runtimeSnapshot?.mode?.toUpperCase() || 'READY'}</div><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></div>
+        <SidebarResizer bind:width={sidebarWidth} />
+        <div class="runtime-popup"><div class="eyebrow">LOCAL BREWIE SCREEN · {currentSession.active_procedure}</div><ScaledScreen label="local Brewie screen"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">BREWMASTER STATUS · {runtimeSnapshot?.mode?.toUpperCase() || 'READY'}</div><ScaledScreen label="Brewmaster status"><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
       </aside>
     </main>
   {:else if mode === 'procedure' && currentProcedure}
