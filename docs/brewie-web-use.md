@@ -119,3 +119,40 @@ server remains active, restart only:
 If the server is stopped, restart it before the kiosk. A blank kiosk screen
 usually means the HTTP server is not running or the URL was not passed with
 `-u`. Inspect the page independently with `wget` before debugging Qt.
+
+## Heater safety cutoff
+
+The backend refuses any heater target at or above the over-temperature
+cutoff, refuses to enable a heater whose tank already reads at or above it,
+and closes every output when an enabled heater's tank reaches it. Liquid
+water cannot get meaningfully hotter than its boiling point, so such a
+reading means a dry or nearly dry tank, or a failed sensor. After a trip the
+heaters stay locked until a new hardware session starts with both tanks
+below the cutoff. `/api/health` and machine status report `safetyTrip`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BREWIE_HEATER_CUTOFF_C` | `105` | Cutoff in °C; values outside 80–110 fall back to 105. |
+| `BREWIE_MIN_BOIL_VOLUME_L` | off | Optional minimum boil-tank volume for the boil heater. |
+
+The minimum volume is off by default: the B20 load cell reports a boil-tank
+volume relative to the last level reset and no mash-tank level, so a level
+interlock must be validated on a real machine before it is enabled. The
+cutoff has not yet been validated on hardware either; never leave a brew
+unattended.
+
+## Network access
+
+The API has no user accounts. It accepts requests addressed to loopback, IP
+addresses and local names (single-label names and `.local`, `.lan`,
+`.home.arpa`, `.internal`), which blocks DNS-rebinding attacks. Browsers may
+call it only from a page on the same host (any port); every change
+(procedures, recipes, workflow steps, sessions, machine commands, UI state)
+also requires that same-host origin or a loopback client. Other devices on
+the home network can still forge requests, so keep the Brewie on a trusted
+network.
+
+| Variable | Meaning |
+| --- | --- |
+| `BREWIE_ALLOWED_HOSTS` | Extra comma-separated host names, e.g. a DNS name you own. |
+| `BREWIE_ALLOWED_ORIGINS` | Extra comma-separated browser origins, e.g. `http://192.168.1.99:5173`. |
