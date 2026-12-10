@@ -11,7 +11,7 @@ contributors run the same procedures in development and on the appliance.
 
 ## Try the simulator
 
-Requirements: Node.js 20+, npm 10+, Python 3.10+, and Python's `venv` module.
+Requirements: Node.js 22.12+ (20+ runs the app; the web tests need 22.12+), npm 10+, Python 3.10+, and Python's `venv` module.
 
 ```sh
 git clone https://github.com/aircable/BrewieNext.git
