@@ -2,6 +2,11 @@
 
 Belangrijke keuzes in dit project, nieuwste bovenaan.
 
+## 2026-12-10 — Schermen rechts schaalbaar in plaats van een apart dashboard
+- **Besluit:** De touchscreen-kopieën in de browser schalen mee met een versleepbare kolom (320 px tot 65 % van het venster) en kunnen groot geopend worden (⤢). Het touchscreen van de Brewie zelf blijft ongewijzigd.
+- **Reden:** De schermen rechts waren te klein om mee te werken. Schalen houdt ze exact gelijk aan het echte touchscreen, met het minste risico.
+- **Overwogen alternatief:** Een apart browser-dashboard (modernst, maar een tweede ontwerp dat kan afwijken van het echte scherm) of een inklapbare kolom met een machine-tabblad.
+
 ## 2026-12-10 — Web-UI-tests met Vitest
 - **Besluit:** Unit- en componenttests voor de webinterface met Vitest 5, jsdom en Testing Library; `npm run verify` draait ze mee.
 - **Reden:** Vitest hoort bij Vite (dat het project al gebruikt), is gratis en draait zonder browser-download, ook op Windows.
