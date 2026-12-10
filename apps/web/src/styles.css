@@ -93,3 +93,12 @@ footer { display: flex; justify-content: space-between; padding: .75rem 1.8rem; 
 .active-state { overflow: hidden; color: #70e1a2; font-size: .5rem; font-weight: 800; letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; }
 .procedure-navigation.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { body { min-width: 0; }.studio-layout, .procedure-layout, .runtime-layout, .programs-layout { grid-template-columns: 1fr; }.inspector { min-height: 300px; }.runtime-popup { justify-self: center; }.recipe-form { grid-template-columns: 1fr; }.recipe-card.wide { grid-column: auto; }.hop-row { grid-template-columns: 65px 1fr 90px 110px; }.hop-row .release-time { grid-column: 2 / -1; } }
+/* Scalable touchscreen replicas in the browser studio (ScaledScreen.svelte). */
+.scaled-screen { position: relative; width: 100%; min-width: 0; }
+.scaled-screen-stage { position: relative; width: 100%; }
+.scaled-screen-inner { margin: 0 auto; transform-origin: top center; }
+.scaled-screen .brewie-screen { margin: 5px; }
+.scaled-screen-toggle { position: absolute; z-index: 3; top: 0; right: 0; width: 2rem; height: 2rem; padding: 0; color: #8fdcf0; border-color: #38515e; background: #13242ccc; font-size: 1rem; line-height: 1; }
+.scaled-screen.expanded .scaled-screen-stage { position: fixed; z-index: 950; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: #071016ee; }
+.scaled-screen.expanded .scaled-screen-inner { margin: 0; transform-origin: center center; }
+.scaled-screen.expanded .scaled-screen-toggle { position: fixed; z-index: 960; top: 1rem; right: 1rem; width: 2.6rem; height: 2.6rem; }
