@@ -54,6 +54,12 @@ describe('program texts', () => {
     expect(translateProgram('en', 'Mash temperature')).toBe('Mash temperature');
   });
 
+  it('matches program texts regardless of letter case', async () => {
+    const { translateProgram } = await fresh();
+    expect(translateProgram('nl', 'Prepare Brew')).toBe('Brouwsel voorbereiden');
+    expect(translateProgram('nl', 'prepare brew')).toBe('Brouwsel voorbereiden');
+  });
+
   it('also knows app texts shown on the Brewie screen', async () => {
     const { translateProgram } = await fresh();
     expect(translateProgram('nl', 'Programs')).toBe('Programma’s');

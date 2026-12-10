@@ -1027,7 +1027,7 @@
           </div>
         </div>
         <div class="simulation-status">
-          <div><strong>{runtimeSnapshot?.active_procedure?.replace(/_/g, ' ') || $t('Ready')}</strong><span>{runtimeSnapshot?.active_state || $t('Runner not started')}</span></div>
+          <div><strong>{runtimeSnapshot?.active_procedure ? $pt(runtimeSnapshot.active_procedure.replace(/_/g, ' ')) : $t('Ready')}</strong><span>{runtimeSnapshot?.active_state || $t('Runner not started')}</span></div>
           <div class="simulation-clock"><strong>{formatSimulationTime(simulationElapsed)}</strong><span>/ {formatSimulationTime(simulationPlan?.totalSeconds || 0)}</span></div>
           <div class="simulation-progress"><span style={`width:${runtimeSnapshot ? (runtimeSnapshot.step_index + (runtimeSnapshot.screen.progress || 0) / 100) / Math.max(1, runtimeSnapshot.step_count) * 100 : 0}%`}></span></div>
           <div class="simulation-timeline" aria-label={$t('Simulated brew procedure timing')}>
@@ -1040,7 +1040,7 @@
       </section>
       <aside class="runtime-sidebar">
         <SidebarResizer bind:width={sidebarWidth} />
-        <div class="runtime-popup"><div class="eyebrow">{$t('LOCAL BREWIE SCREEN · {procedure}', { procedure: currentSession.active_procedure })}</div><ScaledScreen label={$t('local Brewie screen')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></ScaledScreen></div>
+        <div class="runtime-popup"><div class="eyebrow">{$t('LOCAL BREWIE SCREEN · {procedure}', { procedure: $pt((currentSession.active_procedure || '').replace(/_/g, ' ')) })}</div><ScaledScreen label={$t('local Brewie screen')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} /></ScaledScreen></div>
         <div class="runtime-popup"><div class="eyebrow">{$t('BREWMASTER STATUS · {mode}', { mode: runtimeSnapshot?.mode ? $t(runtimeSnapshot.mode.toUpperCase()) : $t('READY') })}</div><ScaledScreen label={$t('Brewmaster status')}><BrewieScreen session={currentSession} machine={machineStatus} onControl={simulationControl} initialView="machine" /></ScaledScreen></div>
       </aside>
     </main>

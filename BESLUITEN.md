@@ -2,6 +2,11 @@
 
 Belangrijke keuzes in dit project, nieuwste bovenaan.
 
+## 2026-12-10 — Nederlandse vertaling via vertaallijsten in de app
+- **Besluit:** Een EN | NL-schakelaar vertaalt zowel de app-teksten als de teksten uit de brouwprogramma's. De programmabestanden blijven Engels; de app zoekt de Nederlandse tekst op in een lijst. De editor toont en bewerkt de originele Engelse brontekst. Het touchscreen volgt de taal die in de studio gekozen is.
+- **Reden:** Keuze van de gebruiker. Updates van de maker blijven werken; ontbrekende vertalingen vallen terug op Engels en een test meldt ze.
+- **Overwogen alternatief:** Alleen app-teksten (programmateksten zoals "Mash temperature" bleven dan Engels) of de programmabestanden zelf vertalen (botst met elke update van de maker).
+
 ## 2026-12-10 — Schermen rechts schaalbaar in plaats van een apart dashboard
 - **Besluit:** De touchscreen-kopieën in de browser schalen mee met een versleepbare kolom (320 px tot 65 % van het venster) en kunnen groot geopend worden (⤢). Het touchscreen van de Brewie zelf blijft ongewijzigd.
 - **Reden:** De schermen rechts waren te klein om mee te werken. Schalen houdt ze exact gelijk aan het echte touchscreen, met het minste risico.

@@ -31,9 +31,14 @@ export function translateProgram(lang: Language, text: string | null | undefined
   if (lang !== 'nl') return text;
   const key = text.trim();
   if (Object.prototype.hasOwnProperty.call(programsNl, key)) return programsNl[key];
+  // Screens sometimes show a program name in Title Case ("Prepare Brew").
+  const folded = programsByLowerCase.get(key.toLowerCase());
+  if (folded !== undefined) return folded;
   // The Brewie screen also shows a few app texts (e.g. the idle screen).
   return Object.prototype.hasOwnProperty.call(nl, key) ? nl[key] : text;
 }
+
+const programsByLowerCase = new Map(Object.entries(programsNl).map(([english, dutch]) => [english.toLowerCase(), dutch]));
 
 function initialLanguage(): Language {
   try {
