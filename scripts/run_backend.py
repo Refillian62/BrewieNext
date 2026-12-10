@@ -18,6 +18,7 @@ def main() -> None:
     env.update({
         "BREWIE_APP_ROOT": str(ROOT),
         "BREWIE_AVR_ENABLED": "0",
+        "BREWIE_PAIRING_FILE": str(ROOT / ".dev/pairings.json"),
         "EDITOR_HOST": env.get("EDITOR_HOST", "127.0.0.1"),
         "EDITOR_PORT": env.get("EDITOR_PORT", "8081"),
         "EDITOR_DEBUG": "0",

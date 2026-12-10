@@ -92,12 +92,13 @@ class ApiPolicyTests(unittest.TestCase):
             environ_base=LAN)
         self.assertEqual(response.status_code, 403)
 
-    def test_same_host_ui_can_still_write(self):
+    def test_same_host_ui_passes_origin_check_then_needs_pairing(self):
         response = self.client.post(
             "/api/ui-state", json={"selection": {"node": "mash"}},
             headers={"Host": "192.168.1.26:8081", "Origin": "http://192.168.1.26:8080"},
             environ_base=LAN)
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.get_json()["code"], "pairing_required")
 
 
 if __name__ == "__main__":

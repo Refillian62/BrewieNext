@@ -47,6 +47,7 @@ from brewie_procedure_validation import (
     safe_eval_condition,
 )
 from access_policy import host_is_allowed, origin_is_allowed, request_hostname
+from pairing import CODE_TTL_S as PAIRING_CODE_TTL_S, PairingError, PairingManager
 from avr_serial import AvrSerialBridge, AvrSerialError, load_calibration
 from runtime_engine import RuntimeEngineError, RuntimeManager, WorkflowSession
 from program_sync import ProgramSync, ProgramSyncError
@@ -104,7 +105,23 @@ app.json.sort_keys = False  # State mapping order is meaningful to the editor.
 # Requests that change procedures, recipes, programs, sessions or the machine.
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 CORS_ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-CORS_ALLOWED_HEADERS = "Content-Type, X-Brewie-Client, X-Brewie-Client-Kind"
+CORS_ALLOWED_HEADERS = "Content-Type, X-Brewie-Client, X-Brewie-Client-Kind, X-Brewie-Token"
+LOOPBACK_ADDRESSES = {"127.0.0.1", "::1"}
+# Browsers on the home network must be paired before they may change anything
+# (see pairing.py). The Brewie's own touchscreen connects over loopback.
+REQUIRE_PAIRING = os.environ.get("BREWIE_REQUIRE_PAIRING", "1").strip().lower() not in {"0", "false", "no"}
+PAIRING = PairingManager()
+# Requests an unpaired browser needs in order to pair.
+PAIRING_OPEN_PATHS = {"/api/pairing/start", "/api/pairing/complete"}
+
+
+def _request_is_loopback():
+    return request.remote_addr in LOOPBACK_ADDRESSES
+
+
+def _request_device():
+    """Return the paired device for this request's token, or None."""
+    return PAIRING.verify(request.headers.get("X-Brewie-Token", ""))
 
 
 @app.before_request
@@ -122,9 +139,106 @@ def enforce_access_policy():
         if origin:
             if not origin_is_allowed(origin, request.host):
                 return jsonify({"error": "Changes require the Brewie same-host UI"}), 403
-        elif request.remote_addr not in {"127.0.0.1", "::1"}:
+        elif not _request_is_loopback():
             return jsonify({"error": "Non-browser changes are local-only"}), 403
+        if (
+            REQUIRE_PAIRING
+            and not _request_is_loopback()
+            and request.path not in PAIRING_OPEN_PATHS
+            and _request_device() is None
+        ):
+            return jsonify({
+                "error": "Pair this browser with the Brewie touchscreen before making changes",
+                "code": "pairing_required",
+            }), 401
     return None
+
+
+def _loopback_only():
+    if not _request_is_loopback():
+        return jsonify({"error": "Only the Brewie touchscreen can do this"}), 403
+    return None
+
+
+@app.route("/api/pairing/status", methods=["GET"])
+def api_pairing_status():
+    device = _request_device()
+    return jsonify({"data": {
+        "required": REQUIRE_PAIRING and not _request_is_loopback(),
+        "paired": device is not None,
+        "device": device,
+    }})
+
+
+@app.route("/api/pairing/start", methods=["POST"])
+def api_pairing_start():
+    body = request.get_json(silent=True) or {}
+    current = PAIRING.pending()
+    # One request at a time, and not more often than every 10 seconds, so a
+    # device on the network cannot cycle through codes quickly.
+    if current and current["expires_at"] - time.time() > PAIRING_CODE_TTL_S - 10:
+        return jsonify({"error": "A pairing request was just started; wait a few seconds"}), 429
+    return jsonify({"data": PAIRING.start(body.get("label") or request.host)}), 202
+
+
+@app.route("/api/pairing/complete", methods=["POST"])
+def api_pairing_complete():
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify({"data": PAIRING.complete(body.get("request_id"), body.get("code"))})
+    except PairingError as error:
+        return jsonify({"error": str(error)}), 403
+
+
+@app.route("/api/pairing/forget", methods=["POST"])
+def api_pairing_forget():
+    if not PAIRING.revoke_token(request.headers.get("X-Brewie-Token", "")):
+        return jsonify({"error": "This browser is not paired"}), 404
+    return jsonify({"data": {"paired": False}})
+
+
+@app.route("/api/pairing/pending", methods=["GET"])
+def api_pairing_pending():
+    denied = _loopback_only()
+    if denied:
+        return denied
+    return jsonify({"data": PAIRING.pending()})
+
+
+@app.route("/api/pairing/cancel", methods=["POST"])
+def api_pairing_cancel():
+    denied = _loopback_only()
+    if denied:
+        return denied
+    PAIRING.cancel()
+    return jsonify({"data": None})
+
+
+@app.route("/api/pairing/devices", methods=["GET"])
+def api_pairing_devices():
+    denied = _loopback_only()
+    if denied:
+        return denied
+    return jsonify({"data": PAIRING.devices()})
+
+
+@app.route("/api/pairing/devices/<device_id>", methods=["DELETE"])
+def api_pairing_revoke(device_id):
+    denied = _loopback_only()
+    if denied:
+        return denied
+    if not PAIRING.revoke(device_id):
+        return jsonify({"error": "Unknown device"}), 404
+    return jsonify({"data": PAIRING.devices()})
+
+
+@app.route("/api/pairing/devices", methods=["DELETE"])
+def api_pairing_revoke_all():
+    denied = _loopback_only()
+    if denied:
+        return denied
+    PAIRING.revoke_all()
+    return jsonify({"data": []})
 
 
 @app.after_request

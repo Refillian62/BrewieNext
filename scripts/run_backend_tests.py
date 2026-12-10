@@ -18,6 +18,7 @@ def main() -> None:
     env.update({
         "BREWIE_APP_ROOT": str(ROOT),
         "BREWIE_AVR_ENABLED": "0",
+        "BREWIE_PAIRING_FILE": str(ROOT / ".dev/test-pairings.json"),
         "PROCEDURES_DIR": runtime["procedures"],
         "PROCEDURES_CREATE_DIR": runtime["procedures_create_dir"],
         "SCHEMA_PATH": runtime["procedure_schema"],

@@ -1,3 +1,4 @@
+import { writable } from 'svelte/store';
 import { demoGraph, demoProcedure, type BrewGraph, type BrewieScreen, type ProcedureDocument, type ProgramSummary, type Recipe, type RecipeSummary } from './model';
 import type { MachineStatus } from './simulation';
 
@@ -60,6 +61,31 @@ export type ProgramSyncStatus = {
 const API_BASE = import.meta.env.VITE_API_BASE_URL ||
   (import.meta.env.DEV ? '' : `http://${window.location.hostname}:8081`);
 
+// ─── Device pairing ─────────────────────────────────────────────────────────
+// Browsers that do not run on the Brewie itself must be paired before they may
+// change anything. The token is sent with every request; the backend stores
+// only its hash. See services/runtime/pairing.py.
+const PAIRING_TOKEN_KEY = 'brewie-pair-token';
+let pairingToken = '';
+if (typeof window !== 'undefined') {
+  try { pairingToken = window.localStorage.getItem(PAIRING_TOKEN_KEY) || ''; } catch { /* storage may be disabled */ }
+}
+
+/** Set to true when the backend answers that this browser must pair first. */
+export const pairingRequired = writable(false);
+
+export function hasPairingToken(): boolean {
+  return pairingToken !== '';
+}
+
+function storePairingToken(token: string) {
+  pairingToken = token;
+  try {
+    if (token) window.localStorage.setItem(PAIRING_TOKEN_KEY, token);
+    else window.localStorage.removeItem(PAIRING_TOKEN_KEY);
+  } catch { /* keep in memory only */ }
+}
+
 const CLIENT_KIND = typeof window !== 'undefined' && window.location.search.indexOf('kiosk=1') !== -1 ? 'kiosk' : 'browser';
 let clientId = '';
 let runtimeRevision: number | null = null;
@@ -92,6 +118,7 @@ function request<T>(path: string, options?: RequestInit): Promise<T> {
     const xhr = new XMLHttpRequest();
     xhr.open(options?.method || 'GET', `${API_BASE}${path}`, true);
     xhr.setRequestHeader('Content-Type', 'application/json');
+    if (pairingToken) xhr.setRequestHeader('X-Brewie-Token', pairingToken);
     xhr.onreadystatechange = () => {
       if (xhr.readyState !== 4) return;
       let payload: any = null;
@@ -104,6 +131,7 @@ function request<T>(path: string, options?: RequestInit): Promise<T> {
         resolve(payload as T);
         return;
       }
+      if (xhr.status === 401 && payload?.code === 'pairing_required') pairingRequired.set(true);
       reject(new Error(payload?.error || `${xhr.status || 0} ${xhr.statusText || 'API request failed'}`));
     };
     xhr.onerror = () => reject(new Error('API connection failed'));
@@ -404,4 +432,57 @@ function toWireProcedure(data: ProcedureDocument): Record<string, unknown> {
     states,
     error_handler: data.error_handler || `${data.name}-error`
   };
+}
+
+export type PairingStatus = {
+  required: boolean;
+  paired: boolean;
+  device: { id: string; label: string; paired_at: number; last_used_at: number | null } | null;
+};
+
+export type PendingPairing = { request_id: string; label: string; code: string; expires_at: number };
+
+export async function loadPairingStatus(): Promise<PairingStatus> {
+  const result = await request<{ data: PairingStatus }>('/api/pairing/status');
+  if (pairingToken && !result.data.paired) storePairingToken('');
+  return result.data;
+}
+
+export async function startPairing(label: string): Promise<string> {
+  const result = await request<{ data: { request_id: string } }>('/api/pairing/start', {
+    method: 'POST', body: JSON.stringify({ label })
+  });
+  return result.data.request_id;
+}
+
+export async function completePairing(requestId: string, code: string): Promise<void> {
+  const result = await request<{ data: { token: string } }>('/api/pairing/complete', {
+    method: 'POST', body: JSON.stringify({ request_id: requestId, code: code.trim() })
+  });
+  storePairingToken(result.data.token);
+  pairingRequired.set(false);
+}
+
+export async function forgetPairing(): Promise<void> {
+  try {
+    await request('/api/pairing/forget', { method: 'POST', body: '{}' });
+  } finally {
+    storePairingToken('');
+  }
+}
+
+/** Touchscreen only: the code to show for an open pairing request. */
+export async function loadPendingPairing(): Promise<PendingPairing | null> {
+  const result = await request<{ data: PendingPairing | null }>(`/api/pairing/pending?_=${Date.now()}`);
+  return result.data;
+}
+
+/** Touchscreen only: cancel the open pairing request. */
+export async function cancelPairing(): Promise<void> {
+  await request('/api/pairing/cancel', { method: 'POST', body: '{}' });
+}
+
+/** Touchscreen only: remove every paired browser. */
+export async function revokeAllPairings(): Promise<void> {
+  await request('/api/pairing/devices', { method: 'DELETE' });
 }

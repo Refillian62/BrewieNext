@@ -8,6 +8,7 @@
   import ProgramCatalog from './components/ProgramCatalog.svelte';
   import ProgramScreen from './components/ProgramScreen.svelte';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
+  import PairingPanel from './components/PairingPanel.svelte';
   import BusyOverlay from './components/BusyOverlay.svelte';
   import { addWorkflowStep, controlRuntime, createProcedure, loadGraph, loadMachineStatus, loadProcedure, loadPrograms, loadProgramsFromGitHub, loadProgramSyncStatus, loadRecipe, loadRecipes, loadRuntimeStatus, navigateRuntime, permitRuntimeControl, provideRuntimeInput, recoverRuntime, removeWorkflowStep, requestRuntimeControl, resolveGraph, saveProcedure, saveProgramsToGitHub, saveRecipe, sendMachineCommand, startRuntime, updateWorkflowStep, validateDraft, validateRecipe, type ProgramSyncStatus, type RuntimeStatus } from './lib/api';
   import { graph, session, selectedNode, selectedProcedure, editorMode, notice } from './lib/store';
@@ -956,6 +957,7 @@
     {#if busyMessage}
       <BusyOverlay message={busyMessage} detail={busyMessage === 'STARTING BREW…' ? 'Making the machine safe and initializing the AVR. Please wait.' : 'Confirming safe outputs before changing workflow state.'} />
     {/if}
+    <PairingPanel kiosk />
   </main>
 {:else}
 <div class="app-shell">
@@ -1056,5 +1058,6 @@
   {#if busyMessage}
     <BusyOverlay message={busyMessage} detail="Making the machine safe and initializing the AVR. Please wait." />
   {/if}
+  <PairingPanel />
 </div>
 {/if}

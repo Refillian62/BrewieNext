@@ -16,6 +16,7 @@ const backendEnv = {
   ...process.env,
   BREWIE_APP_ROOT: root,
   BREWIE_AVR_ENABLED: '0',
+  BREWIE_PAIRING_FILE: join(root, '.dev/pairings.json'),
   EDITOR_HOST: '127.0.0.1',
   EDITOR_PORT: '8081',
   EDITOR_DEBUG: '0',
