@@ -8,10 +8,18 @@ import json
 import math
 import os
 import select
-import termios
 import threading
 import time
-import fcntl
+
+# termios and fcntl exist only on POSIX systems. Windows development runs
+# with AVR access disabled, so import them lazily and fail only when a serial
+# port is actually opened.
+try:
+    import fcntl
+    import termios
+except ImportError:  # Windows
+    fcntl = None
+    termios = None
 from pathlib import Path
 
 from hardware_registry import HardwareRegistry, HardwareRegistryError
@@ -285,6 +293,8 @@ class AvrSerialBridge:
             self._last_error = "Cannot persist AVR state: %s" % error
 
     def _open_serial(self):
+        if termios is None or fcntl is None:
+            raise AvrSerialError("AVR serial access requires a POSIX host (termios/fcntl are unavailable on this platform)")
         fd = os.open(self.device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         if hasattr(termios, "TIOCEXCL"):
             fcntl.ioctl(fd, termios.TIOCEXCL)

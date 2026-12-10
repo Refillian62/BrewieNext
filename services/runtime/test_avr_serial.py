@@ -1,9 +1,13 @@
 import os
-import pty
 import threading
 import time
 import unittest
 from unittest.mock import patch
+
+try:
+    import pty
+except ImportError:  # Windows has no pseudo-terminals; serial tests need POSIX.
+    raise unittest.SkipTest("AVR serial transport tests require a POSIX host")
 
 from avr_serial import AvrSerialBridge, AvrSerialError, encode_command, parse_status_record
 from editor_backend import app

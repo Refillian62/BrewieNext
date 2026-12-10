@@ -72,7 +72,8 @@ try {
   const web = spawn(
     npm,
     ['run', 'dev', '--workspace', '@aircable/brewienext-web', '--', '--host', '127.0.0.1'],
-    { cwd: root, stdio: 'inherit' }
+    // Windows: Node refuses to spawn .cmd files without a shell (CVE-2024-27980, spawn EINVAL).
+    { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' }
   );
   children.push(web);
   web.on('exit', (code) => {
