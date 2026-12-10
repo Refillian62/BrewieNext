@@ -2692,4 +2692,5 @@ if __name__ == "__main__":
     print(f"  Frontend:   {FRONTEND_DIR}")
     print(f"  UI State:   {UI_STATE_FILE}")
     debug = os.environ.get("EDITOR_DEBUG", "0").lower() in {"1", "true", "yes"}
-    app.run(host=host, port=port, debug=debug, threaded=True)
+    from server import run_server
+    run_server(app, host, port, debug=debug)
